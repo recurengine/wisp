@@ -90,3 +90,26 @@ it("ignores unknown chat provider preset ids", () => {
   tab.applyChatPreset("does-not-exist");
   expect(tab.getControlValue("baseUrl")).toBe(before);
 });
+
+it('separates account from BYOK while preserving drafts and service mode', async()=>{
+ const { MembershipClient }=await import('../src/membership/MembershipClient');
+ const client=new MembershipClient({secrets:{getSecret:()=>null,setSecret:vi.fn()},request:vi.fn(),uuid:()=>"device",now:()=>Date.now()});
+ const tab=new WispSettingTab({} as never,{} as never,()=>({...DEFAULT_WISP_SETTINGS,language:'en'}),vi.fn(),{chat:vi.fn(),voice:vi.fn(),web:vi.fn()},client);
+ expect(rows(tab.getSettingDefinitions()).some(r=>r.name==='API key')).toBe(false);
+ tab.selectPage('byok');
+ expect(rows(tab.getSettingDefinitions()).some(r=>r.name==='API key')).toBe(true);
+ tab.setControlValue('model','unsaved-model');
+ tab.selectPage('account');
+ expect(rows(tab.getSettingDefinitions()).some(r=>r.name==='API key')).toBe(false);
+ tab.selectPage('byok');
+ expect(tab.getControlValue('model')).toBe('unsaved-model');
+ expect(client.mode).toBe('auto');
+});
+
+it('preserves unsaved BYOK settings when visiting About',()=>{
+ const {tab,save}=makeTab();tab.setControlValue('model','draft-before-about');
+ tab.selectPage('about');const definitions=rows(tab.getSettingDefinitions());
+ expect(definitions.some(row=>row.name==='About')).toBe(true);
+ expect(definitions.some(row=>row.name==='API key')).toBe(false);
+ tab.selectPage('byok');expect(tab.getControlValue('model')).toBe('draft-before-about');expect(save).not.toHaveBeenCalled();
+});

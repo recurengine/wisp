@@ -1,3 +1,8 @@
+import deepdianLogo from "../../assets/deepdian-logo.png";
+const CONTACT_CARD_URL = "https://www.rrecurengine.com/images/deepdian-contact.jpg";
+import { TrialWelcomeModal } from "../membership/TrialWelcomeModal";
+import { MembershipPanel } from "../membership/MembershipPanel";
+import type { MembershipClient } from "../membership/MembershipClient";
 import { App, ButtonComponent, Notice, Plugin, PluginSettingTab } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem, SettingControl } from "obsidian";
 import { getApiKeyInputError } from "../core/ApiKeyValidation";
@@ -175,6 +180,9 @@ export class WispSettingsStore {
 }
 
 export class WispSettingTab extends PluginSettingTab {
+  private selectedPage: "account" | "byok" | "about" = "account";
+  private accountPanel?: MembershipPanel;
+  private purchaseIntent = false;
   private draft?: WispSettings;
   private statusEl?: HTMLElement;
   private saveButton?: ButtonComponent;
@@ -186,15 +194,81 @@ export class WispSettingTab extends PluginSettingTab {
     plugin: Plugin,
     private readonly getSettings: () => WispSettings,
     private readonly saveSettings: (settings: WispSettings) => Promise<void>,
-    private readonly testers: WispSettingsTesters
+    private readonly testers: WispSettingsTesters,
+    private readonly membership?: MembershipClient
   ) {
     super(app, plugin);
     this.i18n = new I18n();
+    if (!membership) this.selectedPage = "byok";
+  }
+
+  selectPage(page: "account" | "byok" | "about", purchaseIntent = false): void {
+    this.selectedPage = page;
+    this.purchaseIntent = purchaseIntent;
+    this.accountPanel?.destroy();
+    this.accountPanel = undefined;
+    this.update();
+  }
+
+  private navigationDefinition(): SettingDefinition {
+    return {name:"Deepdian Agent", searchable:false, render:(setting)=>{
+      const root=setting.settingEl; root.empty(); root.addClass("wisp-settings-navigation");
+      if(this.selectedPage!=="byok")root.addClass("is-account-page");
+      this.containerEl.addClass("wisp-settings");
+      root.createEl("h2",{text:"Deepdian Agent"});
+      root.createEl("p",{text:this.t("settings.workspace"),cls:"wisp-settings-subtitle"});
+      const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
+      const pages=["account","byok","about"] as const;
+      for(const page of pages){
+        const button=tabs.createEl("button",{text:page==="account"?this.t("settings.accountTab"):page==="about"?this.t("settings.aboutTab"):"BYOK",attr:{type:"button",role:"tab","data-page":page,"aria-selected":String(this.selectedPage===page)}});
+        button.id=`wisp-settings-${page}-tab`;
+        button.tabIndex=this.selectedPage===page?0:-1;
+        button.addEventListener("click",()=>this.selectPage(page));
+        button.addEventListener("keydown",event=>{
+          let next: "account" | "byok" | "about";
+          if(event.key==="Home")next="account";else if(event.key==="End")next="about";else if(event.key==="ArrowLeft"||event.key==="ArrowRight")next=pages[(pages.indexOf(page)+(event.key==="ArrowRight"?1:2))%pages.length];else return;
+          event.preventDefault();this.selectPage(next);
+          this.containerEl.querySelector<HTMLButtonElement>(`[data-page="${next}"]`)?.focus();
+        });
+      }
+    }};
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     this.draft ??= { ...this.getSettings() };
     this.i18n.setLanguage(this.draft.language);
+    const navigation = this.navigationDefinition();
+    if(this.selectedPage === "about")return [navigation,{
+      name:this.t("settings.aboutTab"),searchable:false,render:(setting)=>{
+        const root=setting.settingEl;root.empty();root.addClass("wisp-about-setting");
+        root.setAttribute("role","tabpanel");root.setAttribute("aria-labelledby","wisp-settings-about-tab");
+        const card=root.createDiv({cls:"wisp-about-card"});
+        const header=card.createDiv({cls:"wisp-about-header"});
+        header.createEl("img",{cls:"wisp-signin-logo",attr:{src:deepdianLogo,alt:"",width:"32",height:"32"}});
+        const copy=header.createDiv();copy.createEl("h3",{text:this.t("about.title")});copy.createEl("p",{text:this.t("account.introDescription")});
+        const contact=card.createDiv({cls:"wisp-about-contact"});
+        contact.createEl("h4",{text:this.t("about.contact")});contact.createEl("p",{text:this.t("about.description")});
+        const quiet=contact.createDiv({cls:"wisp-contact-quiet-zone"});
+        const crop=quiet.createDiv({cls:"wisp-contact-qr"});
+        const contactCard=CONTACT_CARD_URL+"?v="+Date.now();
+        const qr=crop.createEl("img",{attr:{src:contactCard,alt:this.t("about.qrAlt"),referrerpolicy:"no-referrer"}});
+        const failure=contact.createEl("p",{text:this.t("about.qrFailed"),cls:"wisp-about-scan"});failure.hidden=true;
+        qr.addEventListener("error",()=>{quiet.hidden=true;failure.hidden=false;});
+        contact.createEl("a",{text:this.t("about.openQr"),href:CONTACT_CARD_URL,attr:{target:"_blank",rel:"noopener noreferrer"}});
+        contact.createEl("strong",{text:this.t("about.official")});contact.createEl("p",{text:this.t("about.scan"),cls:"wisp-about-scan"});
+        const full=contact.createEl("details",{cls:"wisp-contact-full"});full.createEl("summary",{text:this.t("about.fullCard")});full.createEl("img",{attr:{src:contactCard,alt:this.t("about.qrAlt"),referrerpolicy:"no-referrer",loading:"lazy"}});
+      }
+    }];
+    if(this.selectedPage === "account" && this.membership) return [navigation,{
+      name:this.t("account.title"),searchable:false,render:(setting)=>{
+        this.accountPanel?.destroy();
+        setting.settingEl.empty();setting.settingEl.addClass("wisp-account-setting");
+        setting.settingEl.setAttribute("role","tabpanel");setting.settingEl.setAttribute("aria-labelledby","wisp-settings-account-tab");
+        this.accountPanel=new MembershipPanel(setting.settingEl,this.membership!,this.i18n,this.purchaseIntent,(trial)=>new TrialWelcomeModal(this.app,trial,this.i18n,this.membership!.config.website).open());
+        this.purchaseIntent=false;
+        this.accountPanel.mount();
+      }
+    }];
     const control = (name: TranslationKey, desc: TranslationKey, binding: SettingControl): SettingDefinition => ({
       name: this.t(name), desc: this.t(desc), control: binding
     });
@@ -244,7 +318,13 @@ export class WispSettingTab extends PluginSettingTab {
       }); }
     });
     return [
-      { name: this.t("settings.title"), desc: this.t("settings.intro") },
+      navigation,
+      { name: "BYOK", desc: this.t("settings.byokIntro") },
+      ...(this.membership ? [{name:this.t(this.membership.useHosted ? "account.hostedSelected" : "settings.byokSelected"),desc:this.t("settings.tabDoesNotSwitch"),render:(setting: import("obsidian").Setting)=>{
+        setting.addButton(button=>button.setButtonText(this.t("settings.useByok")).setDisabled(!this.membership!.useHosted).onClick(()=>{
+          this.membership!.setMode("byok");this.update();
+        }));
+      }}] : []),
       control("settings.language", "settings.languageDesc", { type: "dropdown", key: "language", options: { auto: this.t("settings.auto"), en: this.t("settings.english"), "zh-CN": this.t("settings.chinese") } }),
       { type: "group", heading: this.t("settings.chatTitle"), cls: "wisp-settings-card", items: [
         preset(),
@@ -334,6 +414,9 @@ export class WispSettingTab extends PluginSettingTab {
   }
 
   hide(): void {
+    this.accountPanel?.destroy();
+    this.accountPanel = undefined;
+    this.purchaseIntent = false;
     this.draft = undefined;
     this.dirty = false;
     this.saveButton = undefined;

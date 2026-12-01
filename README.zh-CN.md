@@ -1,16 +1,16 @@
-# Wisp
+# Deepdian Agent
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-<img src="assets/wisp-logo.png" alt="Wisp logo" width="180">
+<img src="assets/deepdian-logo.png" alt="Deepdian Agent logo" width="220">
 
 > A small intelligence that follows you everywhere.
 >
 > 一个随时随地陪伴你的微小智能。
 
-Wisp 是一款跨平台、移动优先的 Obsidian AI 助手，将 Provider 对话、Vault 操作、语音输入和可选的联网搜索整合到 Obsidian 工作区中。
+Deepdian Agent 是一款跨平台、移动优先的 Obsidian AI 助手，将 Provider 对话、Vault 操作、语音输入和可选的联网搜索整合到 Obsidian 工作区中。
 
-当前项目处于早期 MVP 阶段，优先支持 Obsidian Mobile，同时保持在 Obsidian Desktop 上的兼容性。Wisp 不提供模型或搜索额度，用户需要使用自己的 Provider Key。
+当前项目处于早期 MVP 阶段，优先支持 Obsidian Mobile，同时保持在 Obsidian Desktop 上的兼容性。当前聊天使用自己的 Provider Key；已提供会员登录与官网购买入口，会员不会自动替换模型配置。
 
 ## 核心功能
 
@@ -25,25 +25,25 @@ Wisp 是一款跨平台、移动优先的 Obsidian AI 助手，将 Provider 对�
 
 ## 截图与演示
 
-Wisp 旨在桌面端和移动端都提供专注、清晰的工作区体验。
+Deepdian Agent 旨在桌面端和移动端都提供专注、清晰的工作区体验。
 
 ### 桌面端
 
-<img src="assets/wisp-screenshot.png" alt="Wisp 在 Obsidian Desktop 中运行" width="100%">
+<img src="assets/wisp-screenshot.png" alt="Deepdian Agent 在 Obsidian Desktop 中运行" width="100%">
 
 ### 移动端
 
-<img src="assets/wisp-screenshot-mobile.jpg" alt="Wisp 在 Obsidian Mobile 中运行" width="380">
+<img src="assets/wisp-screenshot-mobile.jpg" alt="Deepdian Agent 在 Obsidian Mobile 中运行" width="380">
 
 ### 使用演示
 
-<img src="assets/wisp-demo.gif" alt="Wisp 使用演示" width="100%">
+<img src="assets/wisp-demo.gif" alt="Deepdian Agent 使用演示" width="100%">
 
-## 为什么做 Wisp
+## 为什么做 Deepdian Agent
 
-Obsidian 是很多人沉淀和发展个人知识的地方，但用户会在手机、平板和电脑之间切换。Wisp 的初衷是做一款可以在 Obsidian 所支持的多端环境中使用的统一助手，让用户能够用自然语言管理自己的 Vault，同时保持浏览器安全的运行边界。
+Obsidian 是很多人沉淀和发展个人知识的地方，但用户会在手机、平板和电脑之间切换。Deepdian Agent 的初衷是做一款可以在 Obsidian 所支持的多端环境中使用的统一助手，让用户能够用自然语言管理自己的 Vault，同时保持浏览器安全的运行边界。
 
-当前产品方向是 **免费 + BYOK（Bring Your Own Key，自带 Key）**：用户自行选择 AI、语音和搜索 Provider，Wisp 不提供托管模型额度，也不要求订阅。未来可能会探索付费方案，但当前范围内没有付费计划或商业化要求。
+**BYOK（Bring Your Own Key，自带 Key）** 无需订阅。聊天页顶部同时提供 Deepdian 登录、账户与购买订阅入口，登录后通过短时安全链接在官网选择方案。会员不会自动切换聊天 Provider。环境配置和升级兼容说明见[会员集成文档](docs/membership-integration.md)。
 
 ## 环境要求
 
@@ -72,7 +72,7 @@ npm run build
 <你的 Vault>/.obsidian/plugins/wisp/
 ```
 
-然后在 **设置 → 社区插件** 中启用 **Wisp**。`main.js` 和 `styles.css` 是由 `npm run build` 生成的发布产物，已被 Git 忽略。
+然后在 **设置 → 社区插件** 中启用 **Deepdian Agent**。`main.js` 和 `styles.css` 是由 `npm run build` 生成的发布产物，已被 Git 忽略。
 
 开发时可以运行：
 
@@ -84,7 +84,7 @@ npm run dev
 
 ## 配置
 
-打开 **设置 → Wisp**，先配置对话 Provider：
+打开 **设置 → Deepdian Agent**，先配置对话 Provider：
 
 | 能力 | Provider | 保存位置 |
 | --- | --- | --- |
@@ -94,13 +94,13 @@ npm run dev
 
 请在对应输入框中填写原始 Key，并点击 **保存修改**。不要粘贴 `ANTHROPIC_AUTH_TOKEN=...`、引号或完整的 shell 环境变量赋值。
 
-在 Obsidian Mobile 中，**移动端显示方式**可以选择半屏侧栏或全屏。修改后保存设置，关闭 Wisp，再重新打开。
+在 Obsidian Mobile 中，**移动端显示方式**可以选择半屏侧栏或全屏。修改后保存设置，关闭 Deepdian Agent，再重新打开。
 
 ## Vault 安全
 
 只读工具可以查看笔记、文件夹、元数据、链接、当前笔记和最近笔记。所有修改笔记的工具都会请求明确批准。本 MVP 暂未开放删除笔记和重命名笔记。
 
-只有当 Agent 需要 Vault 工具结果来回答问题时，Wisp 才会将相关 Vault 内容发送给配置的对话 Provider。Vault 内容不会自动发送到联网搜索或语音转文字 Provider。搜索结果会被当作不可信的参考资料处理。
+只有当 Agent 需要 Vault 工具结果来回答问题时，Deepdian Agent 才会将相关 Vault 内容发送给配置的对话 Provider。Vault 内容不会自动发送到联网搜索或语音转文字 Provider。搜索结果会被当作不可信的参考资料处理。
 
 ## 隐私与安全
 
@@ -171,4 +171,4 @@ npm run build
 
 ## 许可证
 
-Wisp 使用 [MIT License](LICENSE) 开源。
+Deepdian Agent 使用 [MIT License](LICENSE) 开源。

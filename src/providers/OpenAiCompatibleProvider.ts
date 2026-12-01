@@ -9,6 +9,10 @@ import type {
 import { formatImageAttachmentContext } from "../core/LiteAgentTypes";
 
 export interface OpenAiCompatibleConfig {
+  readonly transport?: typeof requestHttp;
+  readonly textOnly?: boolean;
+  readonly strictStream?: boolean;
+  readonly maxTokens?: number;
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
@@ -27,7 +31,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
   async testConnection(): Promise<void> {
     const endpoint = `${this.config.baseUrl.replace(/\/$/, "")}/chat/completions`;
-    const response = await requestHttp(endpoint, {
+    const response = await (this.config.transport ?? requestHttp)(endpoint, {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -50,8 +54,8 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
   async *stream(request: LiteAgentProviderRequest): AsyncIterable<LiteAgentProviderEvent> {
     const endpoint = `${this.config.baseUrl.replace(/\/$/, "")}/chat/completions`;
-    let converted = await Promise.all(request.messages.map((message) => toOpenAiMessage(message, request.loadImage, true)));
-    let response = await requestHttp(endpoint, {
+    let converted = await Promise.all(request.messages.map((message) => toOpenAiMessage(message, request.loadImage, !this.config.textOnly)));
+    let response = await (this.config.transport ?? requestHttp)(endpoint, {
       method: "POST",
       headers: {
         Accept: "text/event-stream",
@@ -63,6 +67,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
         messages: converted.map((item) => item.message),
         tools: request.tools.length > 0 ? request.tools.map(toOpenAiTool) : undefined,
         tool_choice: request.tools.length > 0 ? "auto" : undefined,
+        max_tokens: this.config.maxTokens,
         stream: true
       }),
       signal: request.signal
@@ -72,7 +77,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
       const errorText = await response.text();
       if (converted.some((item) => item.hasImageData) && isUnsupportedImageError(errorText)) {
         converted = await Promise.all(request.messages.map((message) => toOpenAiMessage(message, request.loadImage, false)));
-        response = await requestHttp(endpoint, {
+        response = await (this.config.transport ?? requestHttp)(endpoint, {
           method: "POST",
           headers: {
             Accept: "text/event-stream",
@@ -84,7 +89,8 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
             messages: converted.map((item) => item.message),
             tools: request.tools.length > 0 ? request.tools.map(toOpenAiTool) : undefined,
             tool_choice: request.tools.length > 0 ? "auto" : undefined,
-            stream: true
+            max_tokens: this.config.maxTokens,
+        stream: true
           }),
           signal: request.signal
         });
@@ -104,6 +110,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
     let buffer = "";
     let finishReason: OpenAiFinishReason = "unknown";
     let streamEnded = false;
+    let receivedDone = false;
 
     try {
       while (!streamEnded) {
@@ -114,12 +121,14 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
         for (const data of frames.data) {
           if (data === "[DONE]") {
+            receivedDone = true;
             streamEnded = true;
             break;
           }
 
           const parsed = parseJson(data);
-          if (!parsed) continue;
+          if (!parsed) { if (this.config.strictStream) throw new Error("Invalid hosted stream"); continue; }
+          if (this.config.strictStream && parsed.error) throw new Error("托管请求未完成，请稍后重试。");
           const choice = firstChoice(parsed);
           if (!choice) continue;
 
@@ -147,6 +156,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
       await reader.cancel();
     }
 
+    if (this.config.strictStream && !receivedDone) throw new Error("托管响应中断，请稍后重试。");
     for (const call of [...toolCalls.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       yield toProviderToolCall(call);
     }

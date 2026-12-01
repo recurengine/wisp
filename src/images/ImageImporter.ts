@@ -1,5 +1,6 @@
-import { normalizePath } from "obsidian";
-import type { App, TAbstractFile, TFile } from "obsidian";
+import { AGENT_ATTACHMENT_DIRECTORY } from "../tools/AttachmentDirectory";
+import { normalizePath, TFile } from "obsidian";
+import type { App, TAbstractFile } from "obsidian";
 import type { LiteAgentImageAttachment } from "../core/LiteAgentTypes";
 
 const IMAGE_EXTENSIONS = new Set(["avif", "bmp", "gif", "heic", "jpeg", "jpg", "png", "svg", "webp"]);
@@ -26,6 +27,7 @@ export interface ImageImportApp {
   readonly vault: {
     getAbstractFileByPath(path: string): TAbstractFile | null;
     createBinary(path: string, data: ArrayBuffer): Promise<TFile>;
+    createFolder(path: string): Promise<unknown>;
   };
   readonly fileManager: {
     getNewFileParent(sourcePath: string, newFilePath?: string): { readonly path: string };
@@ -82,11 +84,24 @@ export function imageFileName(file: Pick<ImageFile, "name" | "type">): string {
 export async function importImage(
   app: ImageImportApp | App,
   file: ImageFile,
-  sourcePath: string
+  _sourcePath: string
 ): Promise<TFile> {
   const imageName = imageFileName(file);
-  const folder = app.fileManager.getNewFileParent(sourcePath, imageName);
-  const imagePath = getUniqueImagePath(app.vault, folder.path, imageName);
+  let parent = "";
+  for (const part of AGENT_ATTACHMENT_DIRECTORY.split("/")) {
+    parent = parent ? `${parent}/${part}` : part;
+    const existing = app.vault.getAbstractFileByPath(parent);
+    if (existing instanceof TFile) throw new Error(`附件目录被文件占用：${parent}`);
+    if (!existing) {
+      try { await app.vault.createFolder(parent); }
+      catch (error) {
+        // Another concurrent upload may have created the folder meanwhile.
+        const created = app.vault.getAbstractFileByPath(parent);
+        if (!created || created instanceof TFile) throw error;
+      }
+    }
+  }
+  const imagePath = getUniqueImagePath(app.vault, AGENT_ATTACHMENT_DIRECTORY, imageName);
   return app.vault.createBinary(imagePath, await file.arrayBuffer());
 }
 

@@ -14,7 +14,7 @@ export interface WebSearchResult {
 }
 
 export interface WebSearchResponse {
-  readonly provider: WebSearchProviderId;
+  readonly provider: WebSearchProviderId | "hosted";
   readonly query: string;
   readonly results: readonly WebSearchResult[];
   readonly searchedAt: string;
@@ -22,7 +22,7 @@ export interface WebSearchResponse {
 }
 
 export interface WebSearchProvider {
-  readonly id: WebSearchProviderId;
+  readonly id: WebSearchProviderId | "hosted";
   search(query: string, options?: WebSearchOptions): Promise<WebSearchResponse>;
 }
 

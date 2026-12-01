@@ -82,6 +82,7 @@ describe("VaultToolRegistry", () => {
       "read_note",
       "search_vault",
       "open_note",
+      "reveal_note",
       "get_current_note",
       "get_recent_notes",
       "get_note_metadata",
@@ -91,7 +92,11 @@ describe("VaultToolRegistry", () => {
       "update_note",
       "edit_note",
       "insert_image_into_note",
-      "delete_note"
+      "delete_note",
+      "copy_file",
+      "move_file",
+      "list_files",
+      "get_file_references"
     ]);
   });
 
@@ -236,4 +241,20 @@ describe("VaultToolRegistry", () => {
     expect(await tool.execute({ path: "" })).toEqual({ ok: false, error: "path must be a non-empty string" });
     expect(app.fileManager.trashFile).not.toHaveBeenCalled();
   });
+});
+
+describe("reveal note", () => {
+ it("reveals current file after showing the explorer", async()=>{
+ const file=Object.assign(new TFile(),{path:"Notes/a.md"});const order:string[]=[];
+ const revealInFolder=vi.fn(async()=>{order.push("file");});
+ const app={workspace:{getActiveFile:()=>file,getLeavesOfType:()=>[{view:{revealInFolder}}],revealLeaf:async()=>{order.push("leaf");}}};
+ const result=await createVaultToolRegistry(app as never).get("reveal_note")?.execute({});
+ expect(result).toEqual({ok:true,value:{path:file.path,revealed:true}});expect(order).toEqual(["leaf","file"]);expect(revealInFolder).toHaveBeenCalledWith(file);
+ });
+ it("rejects traversal and unavailable explorer",async()=>{
+ const file=Object.assign(new TFile(),{path:"a.md"});const app={workspace:{getActiveFile:()=>file,getLeavesOfType:()=>[]}};
+ const tool=createVaultToolRegistry(app as never).get("reveal_note");
+ expect((await tool?.execute({path:"../secret.md"}))?.ok).toBe(false);
+ expect((await tool?.execute({}))?.ok).toBe(false);
+ });
 });

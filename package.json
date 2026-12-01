@@ -1,8 +1,8 @@
 {
-  "name": "wisp",
-  "version": "1.1.0",
+  "name": "deepdian-agent",
+  "version": "1.2.0",
   "private": true,
-  "description": "A small intelligence that follows you everywhere, for managing your Obsidian vault.",
+  "description": "Deepdian Agent for Obsidian.",
   "author": "RecurEngine",
   "license": "MIT",
   "main": "main.js",
@@ -13,9 +13,12 @@
     "test": "vitest run && node --test scripts/tests/*.checks.mjs",
     "lint": "npm run lint:ts && npm run lint:css",
     "lint:ts": "eslint src --max-warnings=0",
-    "lint:css": "stylelint styles.css --max-warnings=0"
+    "lint:css": "stylelint styles.css --max-warnings=0",
+    "build:test": "DEEPDIAN_ENVIRONMENT=test node esbuild.config.mjs production",
+    "check:release": "node scripts/check-release-safety.mjs"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "@typescript-eslint/eslint-plugin": "^8.46.4",
     "@typescript-eslint/parser": "8.46.4",
     "esbuild": "^0.25.0",
@@ -34,5 +37,8 @@
       "@typescript-eslint/utils": "8.46.4",
       "typescript-eslint": "8.46.4"
     }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }

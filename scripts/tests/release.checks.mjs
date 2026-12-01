@@ -78,3 +78,20 @@ test('invalid version, existing tag and remote errors stop before version edits'
   assert.equal(f.git('log', '-1', '--format=%s'), 'initial');
   assert.doesNotMatch(f.log(), /npm ci|git push|gh release create/);
 });
+
+
+test('already committed version releases current head without an empty commit', t => {
+  const f = fixture(t);
+  for (const file of ['manifest.json', 'package.json', 'package-lock.json']) {
+    const path = join(f.dir, file);
+    writeFileSync(path, JSON.stringify(JSON.parse(readFileSync(path, 'utf8')), null, 2) + '\n');
+  }
+  f.git('add', '.');
+  f.git('commit', '-m', 'ready');
+  const head = f.git('rev-parse', 'HEAD');
+  const result = f.run(['1.0.6']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(f.git('rev-parse', 'HEAD'), head);
+  assert.equal(f.git('rev-list', '-n', '1', '1.0.6'), head);
+  assert.match(f.log(), /gh release create 1.0.6/);
+});

@@ -1,14 +1,14 @@
-# Wisp
+# Deepdian Agent
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-<img src="assets/wisp-logo.png" alt="Wisp logo" width="180">
+<img src="assets/deepdian-logo.png" alt="Deepdian Agent logo" width="220">
 
 > A small intelligence that follows you everywhere.
 
-Wisp is a cross-platform, mobile-first AI assistant for Obsidian. It brings provider-backed chat, vault actions, voice input, and optional web search into an Obsidian workspace view.
+Deepdian Agent is a cross-platform, mobile-first AI assistant for Obsidian. It brings provider-backed chat, vault actions, voice input, and optional web search into an Obsidian workspace view.
 
-The project is an early MVP. It is designed to run on Obsidian Mobile first and on Obsidian Desktop as a browser-safe compatibility target. Wisp does not provide model or search credits: you bring your own provider keys.
+The project is an early MVP. It is designed to run on Obsidian Mobile first and on Obsidian Desktop as a browser-safe compatibility target. Use Deepdian membership for hosted chat, transcription, search and content capture, or connect your own provider keys with BYOK. New accounts start the configured trial automatically on first sign-in.
 
 ## Core features
 
@@ -23,39 +23,39 @@ The project is an early MVP. It is designed to run on Obsidian Mobile first and 
 
 ## Screenshots and demo
 
-Wisp is designed for a focused workspace experience on both desktop and mobile.
+Deepdian Agent is designed for a focused workspace experience on both desktop and mobile.
 
 ### Desktop
 
-<img src="assets/wisp-screenshot.png" alt="Wisp running in Obsidian Desktop" width="100%">
+<img src="assets/wisp-screenshot.png" alt="Deepdian Agent running in Obsidian Desktop" width="100%">
 
 ### Mobile
 
-<img src="assets/wisp-screenshot-mobile.jpg" alt="Wisp running in Obsidian Mobile" width="380">
+<img src="assets/wisp-screenshot-mobile.jpg" alt="Deepdian Agent running in Obsidian Mobile" width="380">
 
 ### Usage demo
 
-<img src="assets/wisp-demo.gif" alt="Wisp usage demo" width="100%">
+<img src="assets/wisp-demo.gif" alt="Deepdian Agent usage demo" width="100%">
 
-## Why Wisp
+## Why Deepdian Agent
 
-Obsidian is where many people collect and develop their knowledge, but the way they access it changes across phones, tablets, and computers. Wisp aims to provide one assistant experience that can work across the platforms where Obsidian runs, while treating the vault as the user's own data and keeping the runtime browser-safe.
+Obsidian is where many people collect and develop their knowledge, but the way they access it changes across phones, tablets, and computers. Deepdian Agent aims to provide one assistant experience that can work across the platforms where Obsidian runs, while treating the vault as the user's own data and keeping the runtime browser-safe.
 
-The current product direction is **free + BYOK (Bring Your Own Key)**. Users choose their own AI, speech, and search providers, and Wisp does not add hosted model credits or a required subscription. A future paid offering may be considered, but there is no paid plan or monetization requirement in the current scope.
+**BYOK (Bring Your Own Key)** remains available without a subscription. The chat header also provides Deepdian sign-in, membership details and in-plugin membership purchasing (desktop QR payment or mobile payment handoff). The Account and BYOK tabs keep membership access separate from your provider settings. See [membership integration](docs/membership-integration.md) for environment settings and upgrade compatibility.
 
 ## Requirements
 
 - Obsidian 1.13.0 or newer.
-- A provider account and API key for chat.
+- A Deepdian membership, or your own provider account and API key for BYOK chat.
 - Optional: a speech-to-text provider key for voice input.
 - Optional: a Tavily or Brave Search key for web search.
 - Node.js 18 or newer for development and building.
 
-Wisp uses Obsidian APIs and browser APIs only in the production bundle. It does not require Node.js, Electron, a local server, or a desktop CLI at runtime.
+Deepdian Agent uses Obsidian APIs and browser APIs only in the production bundle. It does not require Node.js, Electron, a local server, or a desktop CLI at runtime.
 
 ## Installation
 
-Wisp is currently installed from source while the project is prepared for community-plugin distribution.
+Deepdian Agent is currently installed from source while the project is prepared for community-plugin distribution.
 
 ```bash
 git clone https://github.com/RecurEngine/wisp.git
@@ -70,7 +70,7 @@ Copy the generated `main.js`, `manifest.json`, and `styles.css` into:
 <your-vault>/.obsidian/plugins/wisp/
 ```
 
-Then enable **Wisp** in **Settings → Community plugins**. The generated `main.js` and `styles.css` are intentionally ignored by Git; they are release artifacts produced by `npm run build`.
+Then enable **Deepdian Agent** in **Settings → Community plugins**. The generated `main.js` and `styles.css` are intentionally ignored by Git; they are release artifacts produced by `npm run build`.
 
 For development, run:
 
@@ -82,7 +82,7 @@ This watches `src/main.ts` and creates a development bundle with an inline sourc
 
 ## Configuration
 
-Open **Settings → Wisp** and configure the chat provider first. Wisp supports:
+Open **Settings → Deepdian Agent** and configure the chat provider first. Deepdian Agent supports:
 
 | Capability | Providers | Stored data |
 | --- | --- | --- |
@@ -92,13 +92,13 @@ Open **Settings → Wisp** and configure the chat provider first. Wisp supports:
 
 Use the raw key value in the corresponding field and click **Save changes**. Do not paste shell syntax such as `ANTHROPIC_AUTH_TOKEN=...`, quotes, or an exported environment variable assignment.
 
-On Obsidian Mobile, **Mobile view layout** controls whether Wisp opens as a side pane or a fullscreen view. After changing it, save the settings, close Wisp, and open it again.
+On Obsidian Mobile, **Mobile view layout** controls whether Deepdian Agent opens as a side pane or a fullscreen view. After changing it, save the settings, close Deepdian Agent, and open it again.
 
 ## Vault safety
 
 Read-only vault tools can inspect notes, folders, metadata, links, the active note, and recent notes. Tools that change notes always request explicit approval. Delete and note rename are not exposed in this MVP.
 
-Wisp only sends vault content to the configured chat provider when the agent needs a vault tool result to answer the request. Vault content is not automatically sent to web search or speech-to-text providers. Search results are treated as untrusted reference data by the agent.
+Deepdian Agent only sends vault content to the configured chat provider when the agent needs a vault tool result to answer the request. Vault content is not automatically sent to web search or speech-to-text providers. Search results are treated as untrusted reference data by the agent.
 
 ## Privacy and security
 
@@ -169,4 +169,4 @@ Issues and focused pull requests are welcome. Please read [CONTRIBUTING.md](CONT
 
 ## License
 
-Wisp is released under the [MIT License](LICENSE).
+Deepdian Agent is released under the [MIT License](LICENSE).

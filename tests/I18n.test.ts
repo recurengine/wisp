@@ -7,7 +7,7 @@ describe("I18n", () => {
 
     expect(i18n.t("settings.byokBadge")).toBe("免费使用 · 自带 Key");
     expect(i18n.t("settings.savedNotice")).toBe("设置已保存。");
-    expect(i18n.t("settings.mobileLayoutSavedNotice")).toContain("关闭并重新打开 Wisp");
+    expect(i18n.t("settings.mobileLayoutSavedNotice")).toContain("关闭并重新打开 Deepdian Agent");
     expect(i18n.t("settings.sidePanel")).toBe("半屏侧栏");
     expect(i18n.t("view.failed", { error: "Invalid API key" })).toBe("失败：Invalid API key");
   });

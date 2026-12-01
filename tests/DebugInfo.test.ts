@@ -17,7 +17,7 @@ describe("DebugInfo", () => {
   it("formats a copyable error with diagnostic details", () => {
     const value = formatDebugError("Request failed", "Error: network unavailable");
 
-    expect(value).toContain("Wisp debug error");
+    expect(value).toContain("Deepdian Agent debug error");
     expect(value).toContain("message: Request failed");
     expect(value).toContain("details: Error: network unavailable");
   });
@@ -35,4 +35,9 @@ describe("DebugInfo", () => {
     expect(getApiKeyInputError("export ANTHROPIC_AUTH_TOKEN=sk-example")).toContain("Paste only the API key value");
     expect(getApiKeyInputError("sk-example")).toBeUndefined();
   });
+});
+it("redacts dotted provider keys, search keys, tickets and webhook paths",()=>{
+ const values=['sk-ws-example.part.signature0123456789','tvly-example01234567890123456789','access_token=private-session-token','deepdian_ticket=private-ticket','https://open.feishu.cn/open-apis/bot/v2/hook/00000000-0000-0000-0000-000000000000'];
+ const out=redactSecrets(values.join(' '));
+ for(const secret of ['signature0123456789','example01234567890123456789','private-session-token','private-ticket','00000000-0000-0000-0000-000000000000'])expect(out).not.toContain(secret);
 });

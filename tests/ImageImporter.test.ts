@@ -20,17 +20,18 @@ describe("ImageImporter", () => {
     expect(getUniqueImagePath(vault, "Attachments", "photo.png")).toBe("Attachments/photo 3.png");
   });
 
-  it("imports into Obsidian's configured attachment folder and generates an embed", async () => {
+  it("imports into the dedicated folder even when Obsidian defaults to root and generates an embed", async () => {
     const binary = new ArrayBuffer(3);
-    const createdFile = Object.assign(new TFile(), { path: "Attachments/photo.jpg" });
+    const createdFile = Object.assign(new TFile(), { path: "Attachments/Deepdian/photo.jpg" });
     const createBinary = vi.fn().mockResolvedValue(createdFile);
     const app = {
       vault: {
         getAbstractFileByPath: vi.fn().mockReturnValue(null),
-        createBinary
+        createBinary,
+        createFolder: vi.fn().mockResolvedValue({})
       },
       fileManager: {
-        getNewFileParent: vi.fn().mockReturnValue({ path: "Attachments" }),
+        getNewFileParent: vi.fn().mockReturnValue({ path: "/" }),
         generateMarkdownLink: vi.fn().mockReturnValue("[[photo.jpg]]")
       }
     };
@@ -43,8 +44,19 @@ describe("ImageImporter", () => {
     const imported = await importImage(app, image, "Notes/today.md");
 
     expect(imported).toBe(createdFile);
-    expect(app.fileManager.getNewFileParent).toHaveBeenCalledWith("Notes/today.md", "photo.jpg");
-    expect(createBinary).toHaveBeenCalledWith("Attachments/photo.jpg", binary);
+    expect(app.fileManager.getNewFileParent).not.toHaveBeenCalled();
+    expect(app.vault.createFolder).toHaveBeenCalledWith("Attachments");
+    expect(app.vault.createFolder).toHaveBeenCalledWith("Attachments/Deepdian");
+    expect(createBinary).toHaveBeenCalledWith("Attachments/Deepdian/photo.jpg", binary);
     expect(imageEmbedLink(app, createdFile, "Notes/today.md")).toBe("![[photo.jpg]]");
   });
+});
+
+it("does not fall back to root when the attachment directory is a file",async()=>{
+ const createBinary=vi.fn();const app={vault:{getAbstractFileByPath:()=>new TFile(),createFolder:vi.fn(),createBinary},fileManager:{getNewFileParent:vi.fn(),generateMarkdownLink:vi.fn()}};
+ await expect(importImage(app,{name:"photo.png",type:"image/png",arrayBuffer:async()=>new ArrayBuffer(1)},"")).rejects.toThrow();expect(createBinary).not.toHaveBeenCalled();
+});
+it("keeps existing uploaded images and adds a suffix",async()=>{
+ const createBinary=vi.fn().mockResolvedValue(new TFile());const app={vault:{getAbstractFileByPath:(path:string)=>path.endsWith("photo.png")?new TFile():path==="Attachments"||path==="Attachments/Deepdian"?{} as TFile:null,createFolder:vi.fn(),createBinary},fileManager:{getNewFileParent:vi.fn().mockReturnValue({path:"/"}),generateMarkdownLink:vi.fn()}};
+ const data=new ArrayBuffer(1);await importImage(app,{name:"photo.png",type:"image/png",arrayBuffer:async()=>data},"");expect(createBinary).toHaveBeenCalledWith("Attachments/Deepdian/photo 2.png",data);expect(app.vault.createFolder).not.toHaveBeenCalled();
 });

@@ -26,7 +26,7 @@ import { installObsidianDom } from "./helpers/obsidian-dom";
 const views: WispView[] = [];
 beforeEach(installObsidianDom);
 afterEach(async () => { for (const view of views.splice(0)) await view.onClose(); document.body.replaceChildren(); });
-async function openView(store: SessionStore, runtime: LiteAgentRuntime) {
+async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"]) {
   const root = document.createElement("div");
   root.append(document.createElement("div"), document.createElement("div"));
   document.body.append(root);
@@ -34,7 +34,7 @@ async function openView(store: SessionStore, runtime: LiteAgentRuntime) {
     createRuntime: () => runtime, getMaxSteps: () => 10, requestToolApproval: async () => "approve",
     isDebugMode: () => false, isConfigured: () => true, openSettings: () => {},
     mobileLayout: "side", createTranscriptionProvider: () => null,
-    sessionStore: store, i18n: new I18n("en")
+    sessionStore: store, i18n: new I18n("en"), membership
   });
   views.push(view);
   await view.onOpen();
@@ -180,4 +180,65 @@ describe("WispView recovery", () => {
     await vi.waitFor(() => expect(executed).toEqual(["a.md", "b.md"]));
     expect(approvals).toBe(1);
   });
+});
+
+describe("composer shortcuts", () => {
+  it.each(["ctrlKey", "metaKey"])("sends with %s + Enter and keeps plain Enter", async (modifier) => {
+    const store = new SessionStore(storage() as never);
+    await store.load();
+    let calls = 0;
+    const runtime = new LiteAgentRuntime({ async *stream() { calls++; yield { type: "text", text: "OK" }; } }, new LiteAgentToolRegistry());
+    const { root } = await openView(store, runtime);
+    expect(root.querySelector(".wisp-chat-header .wisp-chat-session-bar")).not.toBeNull();
+    expect(root.querySelector(".wisp-chat-composer .wisp-chat-session-bar")).toBeNull();
+    expect(root.querySelector(".wisp-account-bar")).toBeNull();
+    const input = root.querySelector("textarea")!;
+    input.value = "Hello";
+    input.dispatchEvent(new Event("input"));
+    const plain = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    expect(calls).toBe(0);
+    const shortcut = new KeyboardEvent("keydown", { key: "Enter", [modifier]: true, bubbles: true, cancelable: true });
+    input.dispatchEvent(shortcut);
+    expect(shortcut.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(calls).toBe(1));
+  });
+});
+
+describe("conversation reading position", () => {
+  it("does not drag history readers down as new text arrives", async () => {
+    const store = new SessionStore(storage() as never);
+    await store.load();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const runtime = new LiteAgentRuntime({ async *stream() {
+      yield { type: "text", text: "First" };
+      await gate;
+      yield { type: "text", text: " second" };
+    } }, new LiteAgentToolRegistry());
+    const { root } = await openView(store, runtime);
+    const transcript = root.querySelector<HTMLElement>(".wisp-chat-transcript")!;
+    Object.defineProperty(transcript, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(transcript, "clientHeight", { configurable: true, value: 400 });
+    send(root, "Hello");
+    await vi.waitFor(() => expect(root.textContent).toContain("First"));
+    transcript.scrollTop = 300;
+    transcript.dispatchEvent(new Event("scroll"));
+    release();
+    await vi.waitFor(() => expect(root.textContent).toContain("First second"));
+    expect(transcript.scrollTop).toBe(300);
+  });
+});
+
+it("shows pricing on a quota failure and after reopening, without the generic English reply",async()=>{
+ const store=new SessionStore(storage() as never);await store.load();
+ const runtime=new LiteAgentRuntime({async *stream(){throw Object.assign(new Error("5 小时额度剩余不足以预留本次请求。"),{code:"hosted_quota_exceeded"});yield {type:"done"};}},new LiteAgentToolRegistry());
+ const membership={client:{config:{website:"https://example.com"},signedIn:true,subscribe:()=>()=>{}} as never,open:()=>{}};
+ const {root}=await openView(store,runtime,membership);send(root,"test");
+ await vi.waitFor(()=>expect(root.querySelector<HTMLAnchorElement>(".wisp-quota-upgrade")?.href).toBe("https://example.com/pricing"));
+ expect(root.textContent).not.toContain("I couldn't complete that request.");
+ await vi.waitFor(()=>expect(store.active().runs.at(-1)?.status).toBe("failed"));
+ const reopened=await openView(store,runtime,membership);
+ expect(reopened.root.querySelector<HTMLAnchorElement>(".wisp-quota-upgrade")?.href).toBe("https://example.com/pricing");
 });

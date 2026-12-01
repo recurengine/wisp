@@ -1,8 +1,11 @@
+import { DEEPDIAN_ICON } from "../icons/DeepdianIcon";
+import { DownloadProgressList } from "./DownloadProgress";
+import type { MembershipClient } from "../membership/MembershipClient";
 import { ItemView, MarkdownRenderer, Menu, Notice, Platform, setIcon, WorkspaceLeaf } from "obsidian";
 import type { LiteAgentMessage } from "../core/LiteAgentTypes";
 import { hasUncertainWrites, type AgentRun } from "../core/AgentRun";
 import type { LiteAgentRuntime } from "../core/LiteAgentRuntime";
-import { formatDebugError, getUserFacingError } from "../core/DebugInfo";
+import { formatDebugError, getUserFacingError, redactSecrets } from "../core/DebugInfo";
 import { calculateComposerLayout, insertTranscript } from "./ComposerInput";
 import { VoiceRecorder } from "../voice/VoiceRecorder";
 import { VoiceActivityDetector } from "../voice/VoiceActivityDetector";
@@ -19,6 +22,7 @@ import type { ToolApprovalDecision } from "./ToolApprovalModal";
 export const VIEW_TYPE_WISP = "wisp-view";
 
 export interface WispViewDeps {
+  readonly membership?: { client: MembershipClient; open: (purchase: boolean) => void };
   readonly createRuntime: () => LiteAgentRuntime | null;
   readonly requestToolApproval: (toolName: string, args: unknown, signal?: AbortSignal) => Promise<ToolApprovalDecision>;
   readonly getMaxSteps: () => number;
@@ -34,6 +38,7 @@ export interface WispViewDeps {
 export class WispView extends ItemView {
   private inputEl?: HTMLTextAreaElement;
   private transcriptEl?: HTMLElement;
+  private followTranscript = true;
   private statusEl?: HTMLElement;
   private sendButtonEl?: HTMLButtonElement;
   private attachImageButtonEl?: HTMLButtonElement;
@@ -75,11 +80,11 @@ export class WispView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Wisp";
+    return "Deepdian Agent";
   }
 
   getIcon(): string {
-    return "bot";
+    return DEEPDIAN_ICON;
   }
 
   async onOpen(): Promise<void> {
@@ -92,18 +97,17 @@ export class WispView extends ItemView {
 
     const shell = container.createDiv({ cls: "wisp-shell" });
     const header = shell.createDiv({ cls: "wisp-chat-header" });
-    const identity = header.createDiv({ cls: "wisp-chat-identity" });
-    identity.createDiv({ cls: "wisp-chat-mark", text: "W" });
-    const identityCopy = identity.createDiv({ cls: "wisp-chat-identity-copy" });
-    identityCopy.createEl("h2", { text: "Wisp" });
-    identityCopy.createSpan({ text: this.t("view.vaultAgent") });
+    this.renderSessionBar(header);
     this.statusEl = header.createSpan({ cls: "wisp-chat-status", text: this.t("view.ready") });
 
     this.transcriptEl = shell.createDiv({ cls: "wisp-chat-transcript" });
+    this.registerDomEvent(this.transcriptEl, "scroll", () => {
+      const el = this.transcriptEl;
+      if (el) this.followTranscript = el.scrollHeight - el.clientHeight - el.scrollTop < 64;
+    });
     this.renderActiveSession();
 
     const composer = shell.createDiv({ cls: "wisp-chat-composer" });
-    this.renderSessionBar(composer);
     const composerBox = composer.createDiv({ cls: "wisp-chat-composer-box" });
     const inputEl = composerBox.createEl("textarea", {
       cls: "wisp-chat-input",
@@ -372,6 +376,7 @@ export class WispView extends ItemView {
 
   private renderActiveSession(): void {
     if (!this.transcriptEl) return;
+    this.followTranscript = true;
     this.history = this.deps.sessionStore.conversationHistory(this.deps.sessionStore.active().id);
     this.transcriptEl.empty();
     if (this.history.length === 0) {
@@ -398,7 +403,7 @@ export class WispView extends ItemView {
       const records = this.transcriptEl.createDiv({ cls: "wisp-run-records" });
       if (anchor) anchor.after(records);
       const details = records.createEl("details", { cls: "wisp-run-record" });
-      details.createEl("summary", { text: `${this.t("view.operationRecord")} · ${this.t(`view.runStatus.${run.status}`)} · ${this.t("view.toolActivity", { count: String(run.operations.length) })}` });
+      details.createEl("summary", { text: `${this.t("view.operationRecord")} · ${this.t(`view.runStatus.${run.status}`)} · ${this.t("view.operationCount", { count: String(run.operations.length) })}` });
       for (const operation of run.operations) {
         const row = details.createEl("details");
         const status = operation.status === "running" ? "uncertain" : operation.status;
@@ -406,6 +411,9 @@ export class WispView extends ItemView {
         row.createEl("pre", { cls: "wisp-run-record-content", text: JSON.stringify({ arguments: operation.call.arguments, result: operation.result }, null, 2) });
       }
       if (run.error) details.createEl("p", { text: run.error });
+      if (run.errorCode === "hosted_quota_exceeded" && this.deps.membership && !this.transcriptEl.querySelector(".wisp-chat-error .wisp-quota-upgrade")) {
+        details.createEl("a", {text:"查看套餐 / 升级额度 ↗",href:new URL("/pricing",this.deps.membership.client.config.website).href,cls:"wisp-quota-upgrade",attr:{target:"_blank",rel:"noopener noreferrer"}});
+      }
       if (run.status !== "completed") {
         details.open = true;
         const uncertain = hasUncertainWrites(run);
@@ -479,6 +487,18 @@ export class WispView extends ItemView {
         .setIcon("trash-2")
         .setWarning(true)
         .onClick(() => void this.deleteSession(session.id)));
+    const membership = this.deps.membership;
+    if (membership) {
+      menu.addSeparator();
+      menu.addItem(item => item
+        .setTitle(this.t(membership.client.signedIn ? "account.open" : "account.login"))
+        .setIcon("user")
+        .onClick(() => membership.open(false)));
+      menu.addItem(item => item
+        .setTitle(this.t("account.subscribe"))
+        .setIcon("external-link")
+        .onClick(() => membership.open(true)));
+    }
     if (event) {
       menu.showAtMouseEvent(event);
       return;
@@ -532,7 +552,7 @@ export class WispView extends ItemView {
   private renderWelcome(): void {
     if (!this.transcriptEl) return;
     const welcome = this.transcriptEl.createDiv({ cls: "wisp-chat-welcome" });
-    welcome.createDiv({ cls: "wisp-chat-welcome-mark", text: "W" });
+    welcome.createDiv({ cls: "wisp-chat-welcome-mark", text: "D" });
     if (!this.deps.isConfigured()) {
       welcome.createEl("h3", { text: this.t("view.getStarted") });
       welcome.createEl("p", { text: this.t("view.getStartedDesc") });
@@ -592,6 +612,7 @@ export class WispView extends ItemView {
       this.renderPendingImage();
     }
 
+    this.followTranscript = true;
     const sessionId = this.deps.sessionStore.active().id;
     this.transcriptEl?.querySelector(".wisp-chat-welcome")?.remove();
     if (!resume) this.appendMessage("user", input, attachments);
@@ -607,6 +628,7 @@ export class WispView extends ItemView {
     let toolActivity: { readonly name: HTMLElement; readonly status: HTMLElement } | undefined;
     let toolCallCount = 0;
     const controller = new AbortController();
+    const downloads=new DownloadProgressList(this.deps.i18n,el=>assistantBody.parentElement?.before(el));
     this.activeController = controller;
     let finishRun!: () => void;
     this.activeRunFinished = new Promise<void>((resolve) => { finishRun = resolve; });
@@ -617,6 +639,10 @@ export class WispView extends ItemView {
     let requestFailed = false;
     try {
       for await (const event of runtime.run(input, {
+        onToolProgress:(id,name,progress)=>{
+          if(name!=="download_media"||!assistantBody.parentElement?.isConnected)return;
+          downloads.update(id,progress);this.scrollToBottom();
+        },
         resume,
         onCheckpoint: async (run) => {
           await this.deps.sessionStore.saveRun(sessionId, run);
@@ -635,6 +661,7 @@ export class WispView extends ItemView {
           assistantBody.appendText(event.text);
           this.scrollToBottom();
         } else if (event.type === "tool_call") {
+          if(event.name==="download_media")downloads.register(event.id,event.arguments);
           toolActivity ??= this.appendToolActivity();
           if (toolActivity.name.parentElement && assistantBody.parentElement) {
             assistantBody.parentElement.before(toolActivity.name.parentElement);
@@ -649,8 +676,8 @@ export class WispView extends ItemView {
           requestFailed = true;
           assistantBody.removeClass("is-loading");
           loadingIndicator.remove();
-          assistantBody.setText("I couldn't complete that request.");
-          this.appendError(event.code === "step_limit" ? this.t("view.stepLimit") : getUserFacingError(event.message), event.details);
+          assistantBody.setText(answer);
+          this.appendError(event.code === "step_limit" ? this.t("view.stepLimit") : getUserFacingError(event.message), event.details, event.code);
         }
       }
       if (!controller.signal.aborted && !requestFailed) {
@@ -785,7 +812,8 @@ export class WispView extends ItemView {
         ? this.t("view.voiceAuthFailed")
         : this.t("view.transcriptionFailed", { error: rawMessage });
       new Notice(message);
-      if (this.deps.isDebugMode()) this.appendError(message, error instanceof Error ? error.stack : rawMessage);
+      const code = error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+      if (this.deps.isDebugMode() || code === "hosted_quota_exceeded") this.appendError(message, error instanceof Error ? error.stack : rawMessage, code);
     } finally {
       this.transcribing = false;
       if (this.inputEl) this.inputEl.disabled = false;
@@ -843,15 +871,19 @@ export class WispView extends ItemView {
     return { name, status };
   }
 
-  private appendError(message: string, details?: string): void {
+  private appendError(message: string, details?: string, code?: string): void {
     if (!this.transcriptEl) return;
     const card = this.transcriptEl.createDiv({ cls: "wisp-chat-error" });
     const heading = card.createDiv({ cls: "wisp-chat-error-heading" });
     heading.createSpan({ text: this.t("view.requestFailed") });
     const copyButton = heading.createEl("button", { text: this.t("view.copyError") });
-    const copyText = this.deps.isDebugMode() ? formatDebugError(message, details) : message;
+    const copyText = this.deps.isDebugMode() ? formatDebugError(message, details) : redactSecrets(message);
     card.createEl("pre", { cls: "wisp-chat-error-text", text: copyText });
     this.registerDomEvent(copyButton, "click", () => void copyError(copyText, this.deps.i18n));
+    if (code === "hosted_quota_exceeded" && this.deps.membership) {
+      const pricing = new URL("/pricing", this.deps.membership.client.config.website);
+      card.createEl("a", {text:"查看套餐 / 升级额度 ↗",href:pricing.href,cls:"wisp-quota-upgrade",attr:{target:"_blank",rel:"noopener noreferrer"}});
+    }
     this.scrollToBottom();
   }
 
@@ -1047,7 +1079,7 @@ export class WispView extends ItemView {
   }
 
   private scrollToBottom(): void {
-    if (this.transcriptEl) this.transcriptEl.scrollTop = this.transcriptEl.scrollHeight;
+    if (this.transcriptEl && this.followTranscript) this.transcriptEl.scrollTop = this.transcriptEl.scrollHeight;
   }
 
   private t(key: TranslationKey, variables?: Record<string, string>): string {

@@ -1,3 +1,4 @@
+import type { LiteAgentToolProgress } from "./LiteAgentTypes";
 import type {
   LiteAgentMessage,
   LiteAgentImageAttachment,
@@ -12,6 +13,7 @@ import { LiteAgentToolRegistry } from "./LiteAgentToolRegistry";
 export const DEFAULT_MAX_STEPS = 0;
 
 export interface LiteAgentRunOptions {
+ readonly onToolProgress?: (id:string,name:string,progress:LiteAgentToolProgress)=>void;
   readonly resume?: AgentRun;
   readonly onCheckpoint?: (run: AgentRun) => Promise<void>;
   readonly history?: readonly LiteAgentMessage[];
@@ -50,6 +52,7 @@ export class LiteAgentRuntime {
     const completedWrites = options.resume?.operations.filter((operation) => operation.mutates && operation.status === "succeeded") ?? [];
     run.status = "running";
     delete run.error;
+    delete run.errorCode;
     const messages = run.messages;
     let persistenceFailed = false;
     const checkpoint = async () => {
@@ -84,8 +87,10 @@ export class LiteAgentRuntime {
           if (options.signal?.aborted) return;
           run.status = "failed";
           run.error = error instanceof Error ? error.message : "Provider request failed";
+          run.errorCode = error instanceof Error && "code" in error && (error.code === "hosted_quota_exceeded" || error.code === "hosted_concurrency_exceeded") ? error.code : undefined;
           yield {
             type: "error",
+            code: run.errorCode,
             message: error instanceof Error ? error.message : "Provider request failed",
             details: error instanceof Error ? error.stack : String(error)
           };
@@ -130,7 +135,9 @@ export class LiteAgentRuntime {
             await checkpoint();
             if (options.signal?.aborted) { operation.status = "planned"; return; }
             try {
-              result = await tool.execute(call.arguments, options.signal);
+              result = await tool.execute(call.arguments, options.signal, {reportProgress:progress=>{
+                try {options.onToolProgress?.(call.id,tool.name,progress);}catch{/* Presentation failures must not interrupt a file operation. */}
+              }});
             } catch (error) {
               uncertain = tool.mutates;
               result = {
@@ -170,7 +177,7 @@ export class LiteAgentRuntime {
 
       run.status = "failed";
       run.error = "Step limit reached";
-      yield { type: "error", code: "step_limit", message: "The agent reached its step limit. Completed operations remain in effect. You can increase the maximum steps in Wisp settings." };
+      yield { type: "error", code: "step_limit", message: "The agent reached its step limit. Completed operations remain in effect. You can increase the maximum steps in Deepdian Agent settings." };
       yield { type: "done" };
     } finally {
       if (run.status === "running") run.status = options.signal?.aborted ? "stopped" : "failed";

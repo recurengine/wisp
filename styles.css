@@ -1,4 +1,7 @@
 .wisp-settings {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
   max-width: 760px;
   padding-bottom: 20px;
 }
@@ -984,7 +987,7 @@
 
 .wisp-chat-actions {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .wisp-chat-actions button {
@@ -1000,15 +1003,42 @@
 }
 
 .wisp-chat-actions .wisp-chat-icon-button {
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 6px;
-  border-radius: 8px;
+  position: relative;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 5px;
+  border-radius: 7px;
   appearance: none;
   -webkit-appearance: none;
+}
+
+.wisp-chat-actions .wisp-chat-icon-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Extend touch hit areas without enlarging the visible mobile buttons. */
+.wisp-device .wisp-chat-actions {
+  gap: 12px;
+  padding: 5px;
+}
+
+.wisp-device .wisp-chat-actions .wisp-chat-icon-button {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  overflow: visible;
+}
+
+.wisp-device .wisp-chat-actions .wisp-chat-icon-button::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
 }
 
 .wisp-chat-icon-button svg {
@@ -1133,3 +1163,656 @@
 .wisp-image-picker {
   display: none;
 }
+
+.wisp-membership { max-width: 640px; }
+.wisp-membership-field { display: flex; flex-direction: column; gap: 6px; margin-block: 14px; }
+.wisp-membership-field input { width: 100%; }
+.wisp-membership-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-block: 16px; }
+.wisp-membership-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
+.wisp-membership-message { color: var(--text-warning); overflow-wrap: anywhere; }
+.wisp-membership-purchase { display: block; padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 8px; margin-block: 12px; }
+.wisp-membership details { margin-top: 24px; }
+.wisp-membership summary { cursor: pointer; }
+
+.wisp-account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.wisp-account-bar button {
+  min-height: 32px;
+  font-size: var(--font-ui-small);
+}
+
+.wisp-account-bar-hint {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.wisp-account-bar .wisp-account-bar-purchase {
+  margin-left: auto;
+  color: var(--text-accent);
+}
+
+/* Settings keep the plugin's native typography and purple theme accent. */
+.wisp-settings .wisp-settings-navigation.setting-item,
+.wisp-settings .wisp-account-setting.setting-item {
+  display: block;
+  box-sizing: border-box;
+  border: 0;
+  padding: 16px;
+}
+
+.wisp-settings .wisp-account-setting.setting-item {
+  padding-top: 0;
+}
+
+.wisp-settings-navigation h2 {
+  margin: 0 0 6px;
+  font-size: var(--font-ui-large);
+}
+
+.wisp-settings-subtitle {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.wisp-settings-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 20px;
+}
+
+.wisp-settings-tabs button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.wisp-settings-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--interactive-accent);
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+}
+
+.wisp-settings-tabs button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -3px;
+}
+
+.wisp-account-setting.wisp-membership {
+  max-width: none;
+  font-size: var(--font-ui-small);
+}
+
+.wisp-account-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.wisp-account-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+}
+
+.wisp-account-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wisp-account-badge {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.wisp-account-badge.is-active {
+  color: var(--text-accent);
+}
+
+.wisp-account-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 18px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.wisp-account-plan h3,
+.wisp-quota-heading,
+.wisp-quota-card h4 {
+  margin: 0 0 8px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.wisp-account-plan p,
+.wisp-quota-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.wisp-account-plan .wisp-membership-actions {
+  margin: 0;
+  gap: 8px;
+}
+
+.wisp-quota-heading {
+  margin-block: 20px 12px;
+}
+
+.wisp-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.wisp-quota-card {
+  text-align: left;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.wisp-quota-label {
+  color: var(--text-muted);
+  margin-right: 8px;
+}
+
+.wisp-quota-percent {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  color: var(--text-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.wisp-quota-card progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin-block: 12px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--background-modifier-border);
+  accent-color: var(--interactive-accent);
+}
+
+.wisp-quota-card progress::-webkit-progress-bar {
+  background: var(--background-modifier-border);
+  border-radius: 4px;
+}
+
+.wisp-quota-card progress::-webkit-progress-value {
+  background: var(--interactive-accent);
+  border-radius: 4px;
+}
+
+.wisp-quota-card progress::-moz-progress-bar {
+  background: var(--interactive-accent);
+}
+
+.wisp-quota-card.is-low .wisp-quota-percent {
+  color: var(--text-warning);
+}
+
+.wisp-account-environment {
+  padding-top: 16px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.wisp-account-footer button {
+  min-height: 32px;
+}
+
+.wisp-account-setting button,
+.wisp-account-setting input,
+.wisp-account-setting select {
+  max-width: 100%;
+}
+
+.wisp-account-setting .wisp-membership-field input {
+  min-width: 0;
+}
+
+/* Keep every quota text row and the meter on the same inner edge. */
+.wisp-quota-card > h4,
+.wisp-quota-card > p,
+.wisp-quota-card > progress {
+  padding: 0;
+  margin-inline: 0;
+}
+
+.wisp-account-setting > .wisp-membership-hint {
+  margin-block: 16px;
+  line-height: 1.5;
+}
+
+/* Native setting-group heading/profile rules must not add a second inset. */
+.wisp-settings .wisp-settings-navigation h2,
+.wisp-settings .wisp-account-plan h3,
+.wisp-settings .wisp-quota-heading {
+  padding-inline: 0;
+}
+
+.wisp-settings .wisp-account-profile {
+  margin: 0;
+}
+
+.wisp-settings .wisp-quota-heading {
+  margin-block: 20px 12px;
+}
+
+/* Reading-first conversation; retain the existing composer and its actions. */
+.wisp-chat-transcript {
+  gap: 20px;
+  padding: 20px 8px;
+  min-width: 0;
+}
+
+.wisp-chat-transcript > .wisp-chat-message,
+.wisp-chat-transcript > .wisp-run-records {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.wisp-chat-message.is-assistant .wisp-chat-message-body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.75;
+}
+
+.wisp-chat-message-meta {
+  display: none;
+}
+
+.wisp-chat-message.is-user .wisp-chat-message-body {
+  max-width: min(88%, 560px);
+  padding: 10px 14px;
+  line-height: 1.6;
+}
+
+.wisp-chat-message-body.is-markdown p {
+  margin-bottom: 1em;
+}
+
+.wisp-chat-message-body.is-markdown li + li {
+  margin-top: 0.4em;
+}
+
+.wisp-chat-message-body.is-markdown :is(h1, h2, h3, h4) {
+  margin-block: 1.4em 0.6em;
+  font-size: 1.08em;
+  line-height: 1.5;
+}
+
+.wisp-chat-message-body.is-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wisp-chat-message-body.is-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.wisp-chat-transcript .wisp-run-records {
+  margin-block: -4px -8px;
+}
+
+.wisp-chat-transcript .wisp-run-record {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.wisp-run-record > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 6px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+
+.wisp-run-record[open] {
+  padding: 10px 12px;
+  border-left: 2px solid var(--background-modifier-border);
+}
+
+.wisp-run-record[open] > details {
+  margin-block: 8px;
+}
+
+.wisp-device .wisp-chat-transcript {
+  padding-inline: 4px;
+  gap: 18px;
+}
+
+.wisp-device .wisp-run-record > summary {
+  min-height: 44px;
+  padding-block: 12px;
+}
+
+.wisp-run-record > summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+/* Compact header keeps conversations and account actions together. */
+.wisp-chat-header {
+  min-height: 52px;
+  padding: 4px 2px;
+  gap: 8px;
+}
+
+.wisp-chat-header .wisp-chat-session-bar {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  gap: 4px;
+}
+
+.wisp-chat-header .wisp-chat-identity {
+  flex: 0 0 auto;
+}
+
+.wisp-chat-header .wisp-chat-identity-copy h2 {
+  font-size: var(--font-ui-small);
+}
+
+.wisp-chat-header .wisp-chat-icon-button {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wisp-chat-header .wisp-chat-status {
+  flex: 0 0 6px;
+  width: 6px;
+  overflow: hidden;
+  font-size: 0;
+  margin-left: 0;
+}
+
+.wisp-chat-header .wisp-chat-status::before {
+  margin-right: 0;
+}
+
+.wisp-device .wisp-chat-header .wisp-chat-icon-button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+
+.wisp-device .wisp-chat-header .wisp-chat-session-tab {
+  min-height: 44px;
+}
+
+.wisp-download-progress {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 10px 0;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.wisp-download-progress-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.wisp-download-progress-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.wisp-download-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 4px;
+  accent-color: var(--interactive-accent);
+}
+
+.wisp-download-progress[data-phase="failed"] {
+  color: var(--text-error);
+}
+
+.wisp-quota-upgrade { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: var(--radius-m); background: var(--interactive-accent); color: var(--text-on-accent); text-decoration: none; font-weight: var(--font-medium); }
+.wisp-quota-upgrade:hover { background: var(--interactive-accent-hover); color: var(--text-on-accent); }
+
+.wisp-membership-intro { padding-block: 4px 24px; }
+.wisp-membership-intro .wisp-intro-label { margin: 0 0 10px; color: var(--text-accent); font-size: var(--font-ui-smaller); font-weight: 600; }
+.wisp-settings .wisp-membership-intro h3 { margin: 0 0 8px; padding: 0; font-size: var(--font-ui-large); }
+.wisp-intro-description { margin: 0; color: var(--text-muted); line-height: 1.6; }
+.wisp-membership-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin-block: 24px; }
+.wisp-membership-feature { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.wisp-feature-icon { display: flex; padding-top: 2px; color: var(--text-muted); flex: 0 0 22px; }
+.wisp-feature-icon svg { width: 22px; height: 22px; }
+.wisp-membership-feature strong { font-weight: 600; }
+.wisp-membership-feature p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; }
+.wisp-intro-actions { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.wisp-plans-link { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 16px; border-radius: var(--input-radius); color: var(--text-on-accent); background: var(--interactive-accent); text-decoration: none; font-weight: 500; }
+.wisp-plans-link:hover { color: var(--text-on-accent); background: var(--interactive-accent-hover); text-decoration: none; }
+.wisp-plans-link:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 3px; }
+.wisp-intro-offer { color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; }
+.wisp-signin-form { width: 100%; max-width: 400px; box-sizing: border-box; padding-top: 20px; border-top: 1px solid var(--background-modifier-border); }
+.wisp-settings .wisp-signin-form h3 { padding: 0; margin: 0 0 16px; font-size: var(--font-ui-medium); }
+.wisp-signin-form .wisp-membership-field { margin-block: 0 14px; }
+.wisp-signin-form input { min-height: 36px; }
+.wisp-signin-code { display: flex; align-items: flex-end; gap: 10px; }
+.wisp-signin-code .wisp-membership-field { flex: 1; min-width: 0; }
+.wisp-signin-code > button { flex-shrink: 0; min-height: 36px; margin-bottom: 14px; }
+.wisp-signin-form .wisp-membership-actions { margin-block: 2px 0; }
+.wisp-membership-legal { font-size: var(--font-ui-smaller); margin-block: 18px 0; }
+@media (max-width: 600px) {
+  .wisp-membership-features { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 20px; }
+  .wisp-intro-actions { align-items: stretch; flex-direction: column; gap: 10px; }
+  .wisp-intro-offer { text-align: center; }
+  .wisp-signin-form .wisp-membership-actions > button { width: 100%; min-height: 40px; }
+}
+
+.modal.wisp-trial-modal { width: 400px; max-width: calc(100vw - 64px); height: auto; min-height: 0; max-height: calc(100dvh - 64px); padding: 28px; box-sizing: border-box; border-radius: 12px; font-size: 13px; }
+.wisp-trial-modal .modal-title { margin: 0; padding-right: 20px; font-size: 18px; font-weight: 600; line-height: 1.45; }
+.wisp-trial-modal .modal-header { margin-bottom: 12px; }
+.wisp-trial-modal .modal-content { margin: 0; padding: 0; font-size: inherit; }
+.wisp-trial-modal svg { width: 16px; height: 16px; }
+.wisp-trial-welcome { display: flex; align-items: center; gap: 6px; margin-block: 0 10px; color: var(--text-accent); font-size: 11px; font-weight: 500; }
+.wisp-trial-welcome span:first-child { display: flex; }
+.wisp-trial-description, .wisp-trial-note { color: var(--text-muted); line-height: 1.6; }
+.wisp-trial-description { margin: 0; font-size: 13px; }
+.wisp-trial-features { display: grid; gap: 12px; margin-block: 20px; }
+.wisp-trial-features > div, .wisp-trial-until { display: flex; align-items: center; gap: 10px; }
+.wisp-trial-features > div > span:first-child, .wisp-trial-until > span:first-child { display: flex; flex-shrink: 0; color: var(--text-muted); }
+.wisp-trial-until { padding: 10px 12px; border-radius: var(--radius-m); background: var(--background-secondary); font-size: 12px; }
+.wisp-trial-until > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.wisp-trial-note { font-size: 12px; margin-block: 12px 20px; }
+.wisp-trial-actions { display: flex; align-items: center; gap: 20px; font-size: 12px; }
+.wisp-trial-actions button { min-height: 34px; padding-inline: 16px; font-size: 13px; }
+@media (max-width: 600px) {
+  .is-mobile .modal.wisp-trial-modal, .modal.wisp-trial-modal { width: calc(100vw - 64px); max-width: 400px; height: auto; min-height: 0; max-height: calc(100dvh - 64px); margin-inline: 32px; padding: 24px; border-radius: 12px; }
+  .wisp-trial-actions { flex-direction: column; align-items: stretch; gap: 14px; }
+  .wisp-trial-actions button { min-height: 40px; }
+  .wisp-trial-actions a { text-align: center; }
+}
+
+
+.wisp-account-setting.wisp-membership { container-type: inline-size; width: 100%; min-width: 0; }
+.wisp-settings .wisp-settings-navigation.is-account-page .wisp-settings-tabs { max-width: 440px; justify-content: flex-start; margin-bottom: 8px; }
+.wisp-settings .wisp-settings-navigation.is-account-page .wisp-settings-tabs button { flex: none; padding-inline: 16px; font-size: 13px; }
+.wisp-signed-out-layout { display: flex; flex-direction: column; width: 100%; max-width: 440px; gap: 16px; font-size: 13px; padding-block: 4px 12px; }
+.wisp-settings .wisp-account-setting.setting-item > .wisp-signed-out-layout { margin-left: 0; margin-right: auto; }
+.wisp-signin-card { min-width: 0; padding: 24px; border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); }
+.wisp-settings .wisp-signin-heading h3 { padding: 0; margin: 0 0 6px; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.wisp-signed-out-layout .wisp-intro-description { font-size: 12px; margin: 0; color: var(--text-muted); }
+.wisp-signed-out-layout .wisp-membership-intro { padding: 18px 0; margin-bottom: 18px; border-bottom: 1px solid var(--background-modifier-border); }
+.wisp-signed-out-layout .wisp-membership-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.wisp-signed-out-layout .wisp-membership-feature { gap: 8px; align-items: center; min-width: 0; line-height: 1.5; }
+.wisp-signed-out-layout .wisp-feature-icon { display: flex; flex-basis: 16px; padding: 0; color: var(--text-accent); }
+.wisp-signed-out-layout .wisp-feature-icon svg { width: 16px; height: 16px; }
+.wisp-feature-copy { min-width: 0; overflow-wrap: anywhere; }
+.wisp-feature-copy strong { font-size: 12px; font-weight: 500; }
+.wisp-feature-copy > span { display: none; }
+.wisp-signin-column { min-width: 0; }
+.wisp-signed-out-layout .wisp-signin-form { width: 100%; max-width: none; padding: 0; border: 0; }
+.wisp-signed-out-layout .wisp-signin-form input { min-height: 34px; font-size: 13px; }
+.wisp-signed-out-layout .wisp-membership-field { gap: 6px; margin-bottom: 14px; }
+.wisp-signed-out-layout .wisp-membership-field > span { font-size: 12px; font-weight: 500; }
+.wisp-signed-out-layout .wisp-signin-code > button { min-height: 34px; font-size: 12px; }
+.wisp-signin-trial { width: fit-content; padding: 3px 8px; border-radius: 6px; background: var(--background-modifier-hover); color: var(--text-accent); font-size: 11px; line-height: 1.5; margin-bottom: 10px; }
+.wisp-signin-trial[hidden] { display: none; }
+.wisp-signed-out-layout .wisp-signin-form .wisp-membership-actions { margin: 0; }
+.wisp-signed-out-layout .wisp-signin-form .wisp-membership-actions > button { width: 100%; min-height: 36px; font-size: 13px; }
+.wisp-signed-out-layout .wisp-membership-legal { justify-content: center; gap: 16px; font-size: 11px; margin-block: 14px 0; }
+.wisp-signed-out-layout .wisp-membership-legal a { color: var(--text-muted); text-decoration: none; }
+.wisp-signed-out-layout .wisp-membership-legal a:hover { color: var(--text-accent); text-decoration: underline; }
+.wisp-signed-out-layout .wisp-intro-actions { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.wisp-signed-out-layout .wisp-plans-link { min-height: 28px; padding: 0; font-size: 12px; color: var(--text-accent); background: transparent; }
+.wisp-signed-out-layout .wisp-intro-offer { font-size: 12px; text-align: left; color: var(--text-muted); }
+@container (max-width: 300px) {
+  .wisp-signin-card { padding: 18px; }
+  .wisp-signed-out-layout .wisp-membership-features { gap: 10px; }
+  .wisp-signed-out-layout .wisp-signin-code { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .wisp-signed-out-layout .wisp-signin-code > button,
+  .wisp-signed-out-layout .wisp-signin-form .wisp-membership-actions > button { min-height: 40px; }
+}
+
+.wisp-signin-heading { display: flex; align-items: flex-start; gap: 10px; }
+.wisp-signin-brand-copy { flex: 1; min-width: 0; }
+.wisp-signin-logo { display: block; width: 32px; height: 32px; object-fit: contain; flex-shrink: 0; padding: 2px; box-sizing: border-box; border-radius: 7px; background: #f4f9ff; }
+.wisp-settings .wisp-about-setting.setting-item { display: block; padding: 0 16px 16px; border: 0; }
+.wisp-about-card { width: 100%; max-width: 440px; padding: 24px; box-sizing: border-box; border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); font-size: 13px; }
+.wisp-about-header { display: flex; align-items: flex-start; gap: 10px; }
+.wisp-about-header > div { min-width: 0; }
+.wisp-settings .wisp-about-header h3 { padding: 0; margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.wisp-about-header p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.wisp-about-contact { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--background-modifier-border); text-align: center; }
+.wisp-settings .wisp-about-contact h4 { padding: 0; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.wisp-about-contact p { margin: 0 0 16px; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.wisp-contact-quiet-zone { width: 204px; max-width: 100%; margin: 0 auto 14px; padding: 12px; border-radius: 8px; background: white; box-sizing: border-box; }
+.wisp-contact-qr { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.wisp-contact-qr img { position: absolute; width: 236.47%; max-width: none; height: auto; left: -68.43%; top: -151.57%; }
+.wisp-about-contact > strong { display: block; font-weight: 500; }
+.wisp-about-contact .wisp-about-scan { margin-block: 6px 12px; }
+.wisp-contact-full summary { color: var(--text-accent); cursor: pointer; font-size: 12px; }
+.wisp-contact-full > img { display: block; width: 100%; max-width: 280px; height: auto; margin: 14px auto 0; border-radius: 8px; }
+
+.wisp-subscription-heading { margin-top: 28px; }
+.wisp-subscription-card { width: 100%; box-sizing: border-box; padding: 4px 20px 16px; border-radius: 12px; background: var(--background-secondary); font-size: var(--font-ui-small); }
+.wisp-subscription-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.wisp-subscription-row > div { min-width: 0; }
+.wisp-subscription-row p { margin: 5px 0 0; color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; }
+.wisp-subscription-row select { min-width: 100px; max-width: 55%; font-size: inherit; }
+.wisp-subscription-quote { padding: 18px 0; border-bottom: 1px solid var(--background-modifier-border); text-align: right; color: var(--text-accent); font-size: var(--font-ui-small); }
+.wisp-subscription-website { flex-shrink: 0; padding: 6px 12px; border-radius: 6px; background: var(--interactive-normal); color: var(--text-normal); text-decoration: none; }
+.wisp-subscription-card > button { margin: 12px 8px 0 0; }
+.wisp-subscription-card .mod-cta { min-height: 32px; padding-inline: 16px; font-size: inherit; }
+.wisp-payment-summary { margin: 0 0 6px; text-align: center; color: var(--text-muted); }
+.wisp-payment-amount { display: block; text-align: center; font-size: 24px; font-weight: 600; margin-bottom: 20px; }
+.wisp-payment-qr { display: block; width: 220px; height: 220px; max-width: 100%; margin: 0 auto 16px; border-radius: 8px; background: white; }
+.wisp-payment-countdown, .wisp-payment-note { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.wisp-payment-note { margin-bottom: 0; }
+.wisp-payment-success { color: var(--text-success); margin-block: 20px; text-align: center; }
+@media (max-width: 600px) {
+ .wisp-subscription-card { padding-inline: 14px; }
+ .wisp-subscription-row { gap: 12px; }
+ .wisp-subscription-card .mod-cta { min-height: 40px; }
+}
+
+/* Account and purchase share one compact native type and spacing scale. */
+.wisp-account-setting.wisp-membership { font-size: 13px; line-height: 1.5; }
+.wisp-account-setting .wisp-account-profile { gap: 12px; padding: 16px; }
+.wisp-account-setting .wisp-account-avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 16px; }
+.wisp-account-setting .wisp-account-identity { flex: 1; min-width: 0; gap: 3px; }
+.wisp-account-setting .wisp-account-identity strong { font-size: 14px; line-height: 1.4; }
+.wisp-account-setting .wisp-account-email { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.wisp-account-setting .wisp-account-badge { flex-shrink: 0; font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--background-modifier-hover); }
+.wisp-account-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 16px; }
+.wisp-account-setting .wisp-account-plan { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; padding: 16px; border: 1px solid var(--background-modifier-border); border-radius: 10px; gap: 12px; }
+.wisp-account-setting .wisp-account-plan h3 { font-size: 15px; line-height: 1.4; padding: 0; margin: 0 0 6px; }
+.wisp-account-summary .wisp-quota-grid { display: block; margin: 0; }
+.wisp-account-summary .wisp-quota-card { height: 100%; padding: 16px; box-sizing: border-box; }
+.wisp-account-summary .wisp-quota-card h4 { padding: 0; margin: 0 0 8px; font-size: 12px; color: var(--text-muted); }
+.wisp-account-summary .wisp-quota-percent { font-size: 22px; line-height: 1.3; }
+.wisp-account-setting .wisp-subscription-heading { font-size: 15px; line-height: 1.4; margin: 24px 0 12px; padding: 0; }
+.wisp-account-setting .wisp-subscription-card { font-size: 13px; padding: 0 16px 14px; }
+.wisp-account-setting .wisp-subscription-row { padding: 14px 0; gap: 16px; }
+.wisp-account-setting .wisp-subscription-row p { font-size: 11px; line-height: 1.5; }
+.wisp-account-setting .wisp-subscription-row select { height: 30px; font-size: 13px; }
+.wisp-account-setting .wisp-subscription-quote { padding: 14px 0; font-size: 14px; }
+.wisp-account-setting .wisp-subscription-card button { font-size: 12px; min-height: 30px; }
+.wisp-account-setting .wisp-payment-note { font-size: 11px; }
+@container (max-width: 420px) {
+ .wisp-account-summary { grid-template-columns: minmax(0, 1fr); }
+ .wisp-account-setting .wisp-account-profile { flex-wrap: wrap; }
+ .wisp-account-setting .wisp-subscription-row { gap: 10px; }
+ .wisp-account-setting .wisp-subscription-card button { min-height: 36px; }
+}
+
+.wisp-account-setting .wisp-subscription-periods { margin-block: 16px; padding: 16px; border: 1px solid var(--background-modifier-border); border-radius: 10px; min-width: 0; }
+.wisp-subscription-periods h3 { font-size: 13px; line-height: 1.5; margin: 0 0 10px; padding: 0; }
+.wisp-subscription-periods ol { list-style: none; margin: 0; padding: 0; }
+.wisp-subscription-periods li { padding-block: 10px; margin: 0; }
+.wisp-subscription-periods li + li { border-top: 1px solid var(--background-modifier-border); }
+.wisp-period-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.wisp-period-heading strong { font-size: 13px; line-height: 1.5; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.wisp-period-state { font-size: 11px; line-height: 1.6; color: var(--text-muted); flex-shrink: 0; }
+.wisp-period-state.is-active { color: var(--text-accent); }
+.wisp-subscription-periods .wisp-period-range { margin: 5px 0 0; font-size: 11px; line-height: 1.7; color: var(--text-muted); overflow-wrap: anywhere; }
+.wisp-subscription-periods button { margin-top: 10px; min-height: 32px; font-size: 12px; }

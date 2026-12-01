@@ -1,3 +1,5 @@
+import { createAttachmentDiscoveryTools } from "./AttachmentDiscovery";
+import { createFileOperationTools } from "./FileOperations";
 import { App, TFile } from "obsidian";
 import { LiteAgentToolRegistry } from "../core/LiteAgentToolRegistry";
 import type { LiteAgentToolDefinition, LiteAgentToolResult } from "../core/LiteAgentTypes";
@@ -12,6 +14,7 @@ export function createVaultToolRegistry(app: App): LiteAgentToolRegistry {
     createReadNoteTool(app),
     createSearchVaultTool(app),
     createOpenNoteTool(app),
+    createRevealNoteTool(app),
     createCurrentNoteTool(app),
     createRecentNotesTool(app),
     createNoteMetadataTool(app),
@@ -21,7 +24,9 @@ export function createVaultToolRegistry(app: App): LiteAgentToolRegistry {
     createUpdateNoteTool(app),
     createEditNoteTool(app),
     createInsertImageTool(app),
-    createDeleteNoteTool(app)
+    createDeleteNoteTool(app),
+    ...createFileOperationTools(app),
+    ...createAttachmentDiscoveryTools(app)
   ]);
   return registry;
 }
@@ -187,6 +192,32 @@ function createOpenNoteTool(app: App): LiteAgentToolDefinition {
       if (!(file instanceof TFile)) return failure(`Note not found: ${safePath}`);
       await app.workspace.getLeaf(false).openFile(file);
       return success({ path: safePath, opened: true });
+    }
+  };
+}
+
+function createRevealNoteTool(app: App): LiteAgentToolDefinition {
+  return {
+    name: "reveal_note",
+    description: "Reveal and highlight a note in Obsidian's file explorer, expanding its parent folders. Use when asked to locate a note in the folder tree. Omit path to reveal the current note. On mobile this opens the file sidebar.",
+    parameters: { type: "object", properties: { path: { type: "string", description: "Optional vault-relative note path; defaults to current note" } }, additionalProperties: false },
+    mutates: false,
+    async execute(args, signal) {
+      signal?.throwIfAborted();
+      const raw = readStringArg(args, "path");
+      const path = raw ? safeVaultPath(raw) : app.workspace.getActiveFile()?.path;
+      if (!path) return failure(raw ? "path must stay inside the vault" : "No active note to reveal");
+      const file = raw ? app.vault.getAbstractFileByPath(path) : app.workspace.getActiveFile();
+      if (!(file instanceof TFile)) return failure(`Note not found: ${path}`);
+      const leaf = app.workspace.getLeavesOfType("file-explorer")[0];
+      if (!leaf) return failure("File explorer is unavailable. Enable the File explorer core plugin first.");
+      await app.workspace.revealLeaf(leaf);
+      signal?.throwIfAborted();
+      const view = leaf.view as typeof leaf.view & { revealInFolder?: (file: TFile) => void | Promise<void> };
+      if (typeof view.revealInFolder !== "function") return failure("File explorer does not support revealing files in this version");
+      try { await view.revealInFolder(file); }
+      catch { return failure("Could not reveal the note in the file explorer"); }
+      return success({ path, revealed: true });
     }
   };
 }

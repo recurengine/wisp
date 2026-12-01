@@ -75,14 +75,19 @@ echo "Running tests..."
 npm run test
 
 echo "Building production bundle..."
-npm run build
+DEEPDIAN_ENVIRONMENT=prod npm run build
+npm run check:release
 
-echo "Committing all non-ignored changes for Wisp $VERSION..."
+echo "Committing all non-ignored changes for Deepdian Agent $VERSION..."
 git add -A
-git commit -m "chore: release $VERSION"
+if ! git diff --cached --quiet; then
+  git commit -m "chore: release $VERSION"
+else
+  echo "Version and source already committed; releasing current HEAD."
+fi
 
 echo "Creating annotated Git tag $VERSION..."
-git tag -a "$VERSION" -m "Wisp $VERSION"
+git tag -a "$VERSION" -m "Deepdian Agent $VERSION"
 
 echo "Pushing branch $BRANCH and tag $VERSION..."
 git push --atomic origin "HEAD:refs/heads/$BRANCH" "refs/tags/$VERSION"
@@ -91,7 +96,7 @@ echo "Creating GitHub Release $VERSION on $REPO..."
 gh release create "$VERSION" main.js manifest.json styles.css \
   --repo "$REPO" \
   --verify-tag \
-  --title "Wisp $VERSION" \
+  --title "Deepdian Agent $VERSION" \
   --generate-notes
 
 echo "Release published: https://github.com/$REPO/releases/tag/$VERSION"

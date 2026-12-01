@@ -14,6 +14,7 @@ export interface AgentRun {
   messages: LiteAgentMessage[];
   operations: AgentOperation[];
   error?: string;
+  errorCode?: "hosted_quota_exceeded" | "hosted_concurrency_exceeded";
 }
 
 export function hasUncertainWrites(run: AgentRun): boolean {

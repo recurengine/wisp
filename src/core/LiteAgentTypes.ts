@@ -39,6 +39,7 @@ export interface LiteAgentJsonSchema {
 }
 
 export interface LiteAgentJsonSchemaProperty {
+  readonly additionalProperties?: boolean;
   readonly type: "string" | "number" | "integer" | "boolean" | "object" | "array";
   readonly description?: string;
   readonly items?: LiteAgentJsonSchemaProperty;
@@ -48,12 +49,18 @@ export interface LiteAgentJsonSchemaProperty {
   readonly maximum?: number;
 }
 
+export interface LiteAgentToolProgress {
+ readonly phase: "preparing" | "downloading" | "verifying" | "completed" | "failed" | "cancelled";
+ readonly bytes: number;
+ readonly total?: number;
+}
+export interface LiteAgentToolContext { readonly reportProgress: (progress:LiteAgentToolProgress)=>void; }
 export interface LiteAgentToolDefinition {
   readonly name: string;
   readonly description: string;
   readonly parameters: LiteAgentJsonSchema;
   readonly mutates: boolean;
-  execute(args: unknown, signal?: AbortSignal): Promise<LiteAgentToolResult>;
+  execute(args: unknown, signal?: AbortSignal, context?:LiteAgentToolContext): Promise<LiteAgentToolResult>;
 }
 
 export type LiteAgentToolResult =
@@ -93,5 +100,5 @@ export type LiteAgentRuntimeEvent =
     }
   | { readonly type: "tool_result"; readonly id: string; readonly name: string; readonly result: LiteAgentToolResult }
   | { readonly type: "status"; readonly text: string }
-  | { readonly type: "error"; readonly message: string; readonly details?: string; readonly code?: "step_limit" }
+  | { readonly type: "error"; readonly message: string; readonly details?: string; readonly code?: "step_limit" | "hosted_quota_exceeded" | "hosted_concurrency_exceeded" }
   | { readonly type: "done" };

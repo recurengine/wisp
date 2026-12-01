@@ -15,3 +15,8 @@ data.json
 .context/
 .cache/
 coverage/
+
+# Local agent settings and package caches
+.codex/
+**/.pnpm-store/
+.DS_Store

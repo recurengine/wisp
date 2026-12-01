@@ -224,3 +224,10 @@ describe("LiteAgentRuntime", () => {
 async function* collectAsync(events: LiteAgentProviderEvent[]): AsyncIterable<LiteAgentProviderEvent> {
   yield* events;
 }
+
+it("preserves quota errors for the view and persisted run without retrying",async()=>{
+ const tools=new LiteAgentToolRegistry();
+ const runtime=new LiteAgentRuntime({async *stream(){throw Object.assign(new Error("5 小时额度不足"),{code:"hosted_quota_exceeded"});yield {type:"done"};}},tools);
+ const events=[];for await(const event of runtime.run("hello"))events.push(event);
+ expect(events).toContainEqual(expect.objectContaining({type:"error",code:"hosted_quota_exceeded"}));
+});
