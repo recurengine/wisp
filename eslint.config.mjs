@@ -14,6 +14,7 @@ export default [{
     "obsidianmd/prefer-window-timers": "error",
     "obsidianmd/prefer-file-manager-trash-file": "error",
     "obsidianmd/settings-tab/no-manual-html-headings": "error",
+    "obsidianmd/settings-tab/no-problematic-settings-headings": "error",
     "obsidianmd/settings-tab/prefer-setting-definitions": "error",
     "@typescript-eslint/prefer-promise-reject-errors": "error",
     "@typescript-eslint/no-unnecessary-type-assertion": "error",

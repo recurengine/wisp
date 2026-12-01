@@ -211,11 +211,10 @@ export class WispSettingTab extends PluginSettingTab {
   }
 
   private navigationDefinition(): SettingDefinition {
-    return {name:"Deepdian Agent", searchable:false, render:(setting)=>{
+    return {name:this.t("settings.sections"), searchable:false, render:(setting)=>{
       const root=setting.settingEl; root.empty(); root.addClass("wisp-settings-navigation");
       if(this.selectedPage!=="byok")root.addClass("is-account-page");
       this.containerEl.addClass("wisp-settings");
-      new Setting(root).setName("Deepdian Agent").setHeading().settingEl.addClass("wisp-native-heading", "wisp-settings-title");
       root.createEl("p",{text:this.t("settings.workspace"),cls:"wisp-settings-subtitle"});
       const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
       const pages=["account","byok","about"] as const;

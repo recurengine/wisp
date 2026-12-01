@@ -1213,11 +1213,6 @@
   padding-top: 0;
 }
 
-.wisp-settings-navigation .wisp-settings-title .setting-item-name {
-  margin: 0 0 6px;
-  font-size: var(--font-ui-large);
-}
-
 .wisp-settings-subtitle {
   margin: 0 0 16px;
   color: var(--text-muted);
@@ -1423,7 +1418,6 @@
 }
 
 /* Native setting-group heading/profile rules must not add a second inset. */
-.wisp-settings .wisp-settings-navigation .wisp-settings-title .setting-item-name,
 .wisp-settings .wisp-account-plan h3,
 .wisp-settings .wisp-quota-heading {
   padding-inline: 0;
