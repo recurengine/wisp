@@ -3,7 +3,7 @@ const CONTACT_CARD_URL = "https://www.rrecurengine.com/images/deepdian-contact.j
 import { TrialWelcomeModal } from "../membership/TrialWelcomeModal";
 import { MembershipPanel } from "../membership/MembershipPanel";
 import type { MembershipClient } from "../membership/MembershipClient";
-import { App, ButtonComponent, Notice, Plugin, PluginSettingTab } from "obsidian";
+import { App, ButtonComponent, Setting, Notice, Plugin, PluginSettingTab } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem, SettingControl } from "obsidian";
 import { getApiKeyInputError } from "../core/ApiKeyValidation";
 import { redactSecrets } from "../core/DebugInfo";
@@ -215,7 +215,7 @@ export class WispSettingTab extends PluginSettingTab {
       const root=setting.settingEl; root.empty(); root.addClass("wisp-settings-navigation");
       if(this.selectedPage!=="byok")root.addClass("is-account-page");
       this.containerEl.addClass("wisp-settings");
-      root.createEl("h2",{text:"Deepdian Agent"});
+      new Setting(root).setName("Deepdian Agent").setHeading().settingEl.addClass("wisp-native-heading", "wisp-settings-title");
       root.createEl("p",{text:this.t("settings.workspace"),cls:"wisp-settings-subtitle"});
       const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
       const pages=["account","byok","about"] as const;
@@ -245,9 +245,9 @@ export class WispSettingTab extends PluginSettingTab {
         const card=root.createDiv({cls:"wisp-about-card"});
         const header=card.createDiv({cls:"wisp-about-header"});
         header.createEl("img",{cls:"wisp-signin-logo",attr:{src:deepdianLogo,alt:"",width:"32",height:"32"}});
-        const copy=header.createDiv();copy.createEl("h3",{text:this.t("about.title")});copy.createEl("p",{text:this.t("account.introDescription")});
+        const copy=header.createDiv();new Setting(copy).setName(this.t("about.title")).setHeading().settingEl.addClass("wisp-native-heading", "wisp-about-title");copy.createEl("p",{text:this.t("account.introDescription")});
         const contact=card.createDiv({cls:"wisp-about-contact"});
-        contact.createEl("h4",{text:this.t("about.contact")});contact.createEl("p",{text:this.t("about.description")});
+        new Setting(contact).setName(this.t("about.contact")).setHeading().settingEl.addClass("wisp-native-heading", "wisp-contact-title");contact.createEl("p",{text:this.t("about.description")});
         const quiet=contact.createDiv({cls:"wisp-contact-quiet-zone"});
         const crop=quiet.createDiv({cls:"wisp-contact-qr"});
         const contactCard=CONTACT_CARD_URL+"?v="+Date.now();

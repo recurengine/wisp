@@ -20,8 +20,8 @@ export class PurchaseView {
  private channel="";
  private orderValue?:PurchaseOrder;
  private error="";
- private timer?:ReturnType<typeof setInterval>;
- private pollTimer?:ReturnType<typeof setInterval>;
+ private timer?:number;
+ private pollTimer?:number;
  private unsubscribe?:()=>void;
  private identity="";
  constructor(readonly contentEl:HTMLElement,private readonly client:MembershipClient,private readonly i18n:I18n,private readonly onPaid:()=>Promise<void>){}
@@ -33,7 +33,7 @@ export class PurchaseView {
   window.addEventListener("focus",this.onFocus);document.addEventListener("visibilitychange",this.onFocus);
   void this.run(async()=>{this.catalog=await this.client.catalog();this.planId=this.catalog.plans?.[0]?.id||"";this.channel=checkoutChannels(this.catalog.channels||[],Platform.isMobile)[0]||"";});
  }
- destroy():void{this.alive=false;clearInterval(this.timer);clearInterval(this.pollTimer);this.unsubscribe?.();window.removeEventListener("focus",this.onFocus);document.removeEventListener("visibilitychange",this.onFocus);this.contentEl.empty();}
+ destroy():void{this.alive=false;window.clearInterval(this.timer);window.clearInterval(this.pollTimer);this.unsubscribe?.();window.removeEventListener("focus",this.onFocus);document.removeEventListener("visibilitychange",this.onFocus);this.contentEl.empty();}
  private readonly onFocus=():void=>{if(this.alive&&document.visibilityState==="visible")void this.poll();};
  private async run(fn:()=>Promise<void>):Promise<void>{if(this.busy||!this.alive)return;this.busy=true;this.error="";this.render();try{await fn();}catch{if(this.alive)this.error=this.t("purchase.error");}finally{this.busy=false;if(this.alive)this.render();}}
  private button(parent:HTMLElement,text:string,fn:()=>void,primary=false):HTMLButtonElement{const b=parent.createEl("button",{text});if(primary)b.addClass("mod-cta");b.disabled=this.busy;b.addEventListener("click",fn);return b;}
@@ -49,14 +49,14 @@ export class PurchaseView {
   this.orderValue=order;await this.accept(order);if(!this.alive)return;this.startTimers();
  });}
  private startTimers():void{
-  clearInterval(this.timer);clearInterval(this.pollTimer);
+  window.clearInterval(this.timer);window.clearInterval(this.pollTimer);
   if(this.orderValue?.status!=="pending")return;
-  this.timer=setInterval(()=>{if(!this.alive||!this.orderValue)return;const left=Math.max(0,Math.ceil((Number(this.orderValue.expiresAtMs)-Date.now())/1000));const node=this.contentEl.querySelector(".wisp-payment-countdown");if(node)node.textContent=this.t("purchase.remaining",{time:`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`});if(left===0){clearInterval(this.timer);clearInterval(this.pollTimer);this.render();}},1000);
-  this.pollTimer=setInterval(()=>{if(document.visibilityState==="visible")void this.poll();},5000);
+  this.timer=window.setInterval(()=>{if(!this.alive||!this.orderValue)return;const left=Math.max(0,Math.ceil((Number(this.orderValue.expiresAtMs)-Date.now())/1000));const node=this.contentEl.querySelector(".wisp-payment-countdown");if(node)node.textContent=this.t("purchase.remaining",{time:`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`});if(left===0){window.clearInterval(this.timer);window.clearInterval(this.pollTimer);this.render();}},1000);
+  this.pollTimer=window.setInterval(()=>{if(document.visibilityState==="visible")void this.poll();},5000);
  }
  private async accept(order:PurchaseOrder):Promise<void>{
   if(!this.alive)return;this.orderValue=order;
-  if(order.status!=="pending"){clearInterval(this.timer);clearInterval(this.pollTimer);}
+  if(order.status!=="pending"){window.clearInterval(this.timer);window.clearInterval(this.pollTimer);}
   if(order.status==="paid"&&!this.notified){await this.onPaid();if(!this.alive)return;this.notified=true;try{this.client.resetCheckout(order.planId,order.channel);}catch{/* Confirmed access is retained if local request cleanup fails. */}}
  }
  private async poll():Promise<void>{
@@ -99,7 +99,7 @@ export class PurchaseView {
     const pay=root.createDiv({cls:"wisp-subscription-row"});const details=pay.createDiv();details.createSpan({text:this.t(Platform.isMobile||this.channel==="CHANNEL_ALIPAY_PAGE"?"purchase.payment":"purchase.scanTitle")});details.createEl("p",{text:this.t("purchase.paymentDetail")});const buy=this.button(pay,this.t("purchase.buy"),()=>{void this.create();},true);buy.disabled=this.busy||!channels.length;
    }
   }else root.createEl("p",{text:this.t("account.working")});
-  if(order&&!paidOrder(order)){this.button(root,this.t("purchase.back"),()=>{clearInterval(this.timer);clearInterval(this.pollTimer);this.orderValue=undefined;this.error="";this.render();});}
+  if(order&&!paidOrder(order)){this.button(root,this.t("purchase.back"),()=>{window.clearInterval(this.timer);window.clearInterval(this.pollTimer);this.orderValue=undefined;this.error="";this.render();});}
   if(this.error){root.createEl("p",{text:this.error,cls:"wisp-membership-message",attr:{role:"alert"}});if(!this.catalog)this.button(root,this.t("account.refresh"),()=>{void this.run(async()=>{this.catalog=await this.client.catalog();this.planId=this.catalog.plans?.[0]?.id||"";this.channel=checkoutChannels(this.catalog.channels||[],Platform.isMobile)[0]||"";});});}
   root.createEl("p",{text:this.t("purchase.confirmedOnly"),cls:"wisp-payment-note"});
  }

@@ -72,7 +72,7 @@ export function createDownloadMediaTool(app:App,client:MembershipClient,options:
      signal?.throwIfAborted();const status=await client.hostedRequest("/media/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:transfer}),signal});
      const receipt=await status.json() as {finished?:boolean;complete?:boolean;bytes?:number};
      if(receipt.finished){confirmed=receipt.complete===true&&receipt.bytes===size;break;}
-     await new Promise(resolve=>setTimeout(resolve,100));
+     await new Promise(resolve=>window.setTimeout(resolve,100));
     }
     if(!confirmed)throw new Error("Server did not confirm a complete download");
     signal?.throwIfAborted();if(app.vault.getAbstractFileByPath(path))throw new Error("Destination appeared during download; refusing to overwrite");
@@ -81,7 +81,7 @@ export function createDownloadMediaTool(app:App,client:MembershipClient,options:
    }catch(e){
     report(signal?.aborted?"cancelled":"failed");
     let cleanup="";
-    if(temporary){try{await app.vault.delete(temporary,true);}catch{cleanup=` Temporary file remains: ${temporary.path}`;}}
+    if(temporary){try{await app.fileManager.trashFile(temporary);}catch{cleanup=` Temporary file remains: ${temporary.path}`;}}
     if(signal?.aborted){if(cleanup)throw new Error("Download cancelled."+cleanup);signal.throwIfAborted();}
     return {ok:false,error:(e instanceof Error?e.message:"Media download failed")+cleanup};
    }finally{

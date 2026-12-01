@@ -221,7 +221,7 @@ export class MembershipClient {
     token?: string,
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = window.setTimeout(() => controller.abort(), 20000);
     try {
       const response = await this.ports.request(
         `${this.state.config.api}/api/${service}/${method}`,
@@ -252,7 +252,7 @@ export class MembershipClient {
       if (error instanceof MembershipError) throw error;
       throw new MembershipError("network");
     } finally {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
   }
   async sendCode(email: string): Promise<void> {
@@ -359,7 +359,7 @@ export class MembershipClient {
     if (generation !== this.generation || !this.state.pair)
       throw new MembershipError("changed");
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await this.ports.request(
         `${this.state.config.api}/api/hosted/usage`,
@@ -373,7 +373,7 @@ export class MembershipClient {
       if (generation !== this.generation) throw new MembershipError("changed");
       return usage;
     } finally {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
   }
   async mediaDownloadLimits(signal?: AbortSignal): Promise<{mobile_mib:number;desktop_mib:number}> {
@@ -397,8 +397,8 @@ export class MembershipClient {
     init.signal?.addEventListener("abort", abort, { once: true });
     if (init.signal?.aborted) controller.abort();
     const unsubscribe = this.subscribe(() => { if (generation !== this.generation || !this.state.pair) controller.abort(); });
-    const timer = setTimeout(abort, path === "/media/download" ? 600000 : 120000);
-    const cleanup = () => { clearTimeout(timer); unsubscribe(); init.signal?.removeEventListener("abort", abort); };
+    const timer = window.setTimeout(abort, path === "/media/download" ? 600000 : 120000);
+    const cleanup = () => { window.clearTimeout(timer); unsubscribe(); init.signal?.removeEventListener("abort", abort); };
     const key = this.ports.uuid();
     const send = (token: string) => {
       const headers = new Headers(init.headers); headers.set("Authorization", `Bearer ${token}`);

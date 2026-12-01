@@ -24,3 +24,16 @@ export class Modal {
 }
 
 export const Platform = {isMobile: false};
+
+export class Setting {
+ settingEl: HTMLElement;
+ private nameEl: HTMLElement;
+ constructor(container: HTMLElement) {
+  this.settingEl=document.createElement("div");this.settingEl.className="setting-item";
+  const info=document.createElement("div");info.className="setting-item-info";
+  this.nameEl=document.createElement("div");this.nameEl.className="setting-item-name";
+  info.append(this.nameEl);this.settingEl.append(info);container.append(this.settingEl);
+ }
+ setName(name:string):this {this.nameEl.textContent=name;return this;}
+ setHeading():this {this.settingEl.classList.add("setting-item-heading");return this;}
+}

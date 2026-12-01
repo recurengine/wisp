@@ -11,7 +11,7 @@ function fixture(){
  const remove=vi.fn(async(file:TFile)=>{files.delete(file.path);data.delete(file.path)});
  const renameFile=vi.fn(async(file:TFile,next:string)=>{files.delete(file.path);data.set(next,data.get(file.path)!);data.delete(file.path);file.path=next;files.set(next,file)});
  const createFolder=vi.fn(async(path:string)=>{files.set(path,{})});
- const app={vault:{getAbstractFileByPath:(path:string)=>files.get(path)??null,createBinary,createFolder,appendBinary,delete:remove},fileManager:{renameFile}} as unknown as App;
+ const app={vault:{getAbstractFileByPath:(path:string)=>files.get(path)??null,createBinary,createFolder,appendBinary,delete:remove},fileManager:{renameFile,trashFile:remove}} as unknown as App;
  const hostedRequest=vi.fn(async(path:string)=>path==="/media/status"?Response.json({finished:true,complete:true,bytes:4}):new Response(new Uint8Array([137,80,78,71]),{headers:{"Content-Type":"image/png","X-Request-ID":"transfer"}}));
  return {app,client:{hostedRequest,mediaDownloadLimits:vi.fn(async()=>({mobile_mib:200,desktop_mib:500}))} as unknown as MembershipClient,hostedRequest,createBinary,createFolder,appendBinary,renameFile,remove,files,data};
 }
@@ -46,4 +46,12 @@ it("reads new administrator values on the next download and fails closed when un
  expect((await tool.execute({media_id:"id"})).ok).toBe(false);expect(f.createBinary).not.toHaveBeenCalled();
  limits.mockRejectedValueOnce(new Error("settings unavailable"));
  expect((await tool.execute({media_id:"id"})).ok).toBe(false);expect(f.hostedRequest).toHaveBeenCalledTimes(1);
+});
+
+it("respects the user's trash preference when cleaning a failed partial download",async()=>{
+ const f=fixture();const trashFile=vi.fn(f.remove);f.app.fileManager.trashFile=trashFile;
+ f.appendBinary.mockRejectedValueOnce(new Error("Disk full"));
+ const result=await createDownloadMediaTool(f.app,f.client).execute({media_id:"id"});
+ expect(result.ok).toBe(false);expect(trashFile).toHaveBeenCalledOnce();
+ expect(f.renameFile).not.toHaveBeenCalled();
 });

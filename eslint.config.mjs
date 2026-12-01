@@ -11,6 +11,9 @@ export default [{
   rules: {
     "obsidianmd/no-static-styles-assignment": "error",
     "obsidianmd/prefer-create-el": "error",
+    "obsidianmd/prefer-window-timers": "error",
+    "obsidianmd/prefer-file-manager-trash-file": "error",
+    "obsidianmd/settings-tab/no-manual-html-headings": "error",
     "obsidianmd/settings-tab/prefer-setting-definitions": "error",
     "@typescript-eslint/prefer-promise-reject-errors": "error",
     "@typescript-eslint/no-unnecessary-type-assertion": "error",
@@ -19,4 +22,4 @@ export default [{
     "no-restricted-properties": ["error", { object: "document", property: "execCommand", message: "Use the Clipboard API." }],
     "no-restricted-globals": ["error", { name: "fetch", message: "Use Obsidian requestUrl for HTTP requests." }]
   }
-}, { files: ["src/network/HostedTransport.ts"], rules: { "no-restricted-globals": "off" } }];
+}];

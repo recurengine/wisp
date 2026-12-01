@@ -24,7 +24,7 @@ export class MembershipPanel {
   private checkout?: PurchaseView;
   private checkoutEl?: HTMLElement;
   private sentAt = 0;
-  private timer?: ReturnType<typeof setInterval>;
+  private timer?: number;
   private unsubscribe?: () => void;
   private identity = "";
   private catalog?: Awaited<ReturnType<MembershipClient["catalog"]>>;
@@ -55,7 +55,7 @@ export class MembershipPanel {
     window.addEventListener("focus", this.onVisible);
     this.render();
     this.loadCatalog();
-    this.timer = setInterval(() => {
+    this.timer = window.setInterval(() => {
       const send = this.contentEl.querySelector<HTMLButtonElement>(
         '[data-action="send"]',
       );
@@ -76,7 +76,7 @@ export class MembershipPanel {
   destroy(): void {
     this.alive = false;
     this.unsubscribe?.();
-    clearInterval(this.timer);
+    window.clearInterval(this.timer);
     document.removeEventListener("visibilitychange", this.onVisible);
     window.removeEventListener("focus", this.onVisible);
     this.checkout?.destroy();this.checkout=undefined;this.checkoutEl=undefined;

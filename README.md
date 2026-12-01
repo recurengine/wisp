@@ -1,172 +1,121 @@
 # Deepdian Agent
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+**让笔记里的知识，真正为你所用。**
 
-<img src="assets/deepdian-logo.png" alt="Deepdian Agent logo" width="220">
+[简体中文](README.md) · [English](README.en.md) · [官网](https://deepdian.rrecurengine.com) · [下载插件](https://github.com/recurengine/wisp/releases/latest)
 
-> A small intelligence that follows you everywhere.
+<img src="assets/deepdian-logo.png" alt="Deepdian Agent 鲸鱼标志" width="160">
 
-Deepdian Agent is a cross-platform, mobile-first AI assistant for Obsidian. It brings provider-backed chat, vault actions, voice input, and optional web search into an Obsidian workspace view.
+Deepdian Agent 是你的 Obsidian 知识库助手。在电脑和手机上，用自然语言查找笔记、串联资料、整理任务，把对话中的想法保存成自己的文章。
 
-The project is an early MVP. It is designed to run on Obsidian Mobile first and on Obsidian Desktop as a browser-safe compatibility target. Use Deepdian membership for hosted chat, transcription, search and content capture, or connect your own provider keys with BYOK. New accounts start the configured trial automatically on first sign-in.
+可以登录使用 Deepdian 会员服务，也可以在 **BYOK** 中配置自己的模型。账户与自备密钥分开管理。
 
-## Core features
+## 看它怎么做
 
-- Mobile-first AI chat inside Obsidian, with streaming Claude Messages API and OpenAI-compatible providers.
-- Vault-aware assistance for listing, reading, searching, opening, and understanding notes, folders, metadata, links, recent notes, and the active note.
-- Approved note editing: create, append, update, and exact-match edit operations always ask for confirmation before changing the vault.
-- Image attachments from the composer: choose up to three images from the device album, save them to the configured attachment folder, and let an agent insert them into a note. Vision-capable providers can inspect the images; text-only providers can still use their Vault paths.
-- Voice input through browser `MediaRecorder`, with transcript review, using OpenAI-compatible, Deepgram, or Alibaba DashScope speech-to-text providers; plus real-time voice input with voice-activity detection and pause-to-submit.
-- Persistent chat sessions with browser-style tabs, drag reordering, rename, delete, and clear-history actions.
-- Optional read-only web search through Tavily or Brave Search, Markdown answers with links, code blocks, and Obsidian-rendered math.
-- Mobile side-pane or fullscreen layouts, English and Simplified Chinese UI, and redacted copyable debug diagnostics.
+一句话，把会议记录整理为可执行的行动表：**读取笔记 → 确认写入 → 保存并打开**。
 
-## Screenshots and demo
+<img src="assets/deepdian-demo.gif" alt="真实桌面操作：Deepdian 读取会议、请求写入确认并生成本地行动表" width="100%">
 
-Deepdian Agent is designed for a focused workspace experience on both desktop and mobile.
+[查看清晰版演示视频](assets/deepdian-demo.mp4)
 
-### Desktop
+演示使用 1.2.0 客户端、测试环境与虚构笔记。视频经过剪辑与加速，省略等待时间；笔记检索、写入确认和保存均为真实操作。
 
-<img src="assets/wisp-screenshot.png" alt="Deepdian Agent running in Obsidian Desktop" width="100%">
+### 从会议到行动
 
-### Mobile
+<img src="assets/deepdian-desktop.png" alt="Deepdian 将会议待办整理为带来源链接的本地行动表，并展示执行记录" width="100%">
 
-<img src="assets/wisp-screenshot-mobile.jpg" alt="Deepdian Agent running in Obsidian Mobile" width="380">
+### 记得内容，就能找回笔记
 
-### Usage demo
+“找一下我最近一次做三文鱼的日记。”无需记住文件名，助手查找内容并打开对应笔记。
 
-<img src="assets/wisp-demo.gif" alt="Deepdian Agent usage demo" width="100%">
+<img src="assets/deepdian-search.png" alt="用自然语言检索生活日记，并打开正确的本地笔记" width="100%">
 
-## Why Deepdian Agent
+## 你可以用它做什么
 
-Obsidian is where many people collect and develop their knowledge, but the way they access it changes across phones, tablets, and computers. Deepdian Agent aims to provide one assistant experience that can work across the platforms where Obsidian runs, while treating the vault as the user's own data and keeping the runtime browser-safe.
+| 你想做的事 | Deepdian 可以帮你 |
+| --- | --- |
+| 找回一条记忆 | 搜索全文、最近笔记、链接与元数据，打开目标笔记 |
+| 理清一个项目 | 读取相关资料，汇总进展、分歧、待办和来源 |
+| 把讨论变成行动 | 提取任务、负责人和截止时间，创建或更新笔记 |
+| 整理知识库 | 查找附件及引用，复制、移动文件，定位目录树 |
+| 随手记下想法 | 语音转写、图片附件，以及多个持久会话 |
+| 补充外部信息 | 联网搜索；整理小红书、抖音链接中的可获取内容 |
 
-**BYOK (Bring Your Own Key)** remains available without a subscription. The chat header also provides Deepdian sign-in, membership details and in-plugin membership purchasing (desktop QR payment or mobile payment handoff). The Account and BYOK tabs keep membership access separate from your provider settings. See [membership integration](docs/membership-integration.md) for environment settings and upgrade compatibility.
+修改知识库的操作会请求确认。媒体下载显示进度，并遵守服务器配置的设备大小限制；下载地址不直接暴露在对话中。
 
-## Requirements
+## 两种使用方式
 
-- Obsidian 1.13.0 or newer.
-- A Deepdian membership, or your own provider account and API key for BYOK chat.
-- Optional: a speech-to-text provider key for voice input.
-- Optional: a Tavily or Brave Search key for web search.
-- Node.js 18 or newer for development and building.
+### 登录使用会员服务
 
-Deepdian Agent uses Obsidian APIs and browser APIs only in the production bundle. It does not require Node.js, Electron, a local server, or a desktop CLI at runtime.
+在 **设置 → Deepdian Agent → 账户** 中使用邮箱验证码登录。符合试用条件的新账户会自动开启试用，具体方案与权益以[官网](https://deepdian.rrecurengine.com/pricing)为准。
 
-## Installation
+会员统一提供 AI 对话、语音转写、联网搜索和内容整理技能，无需分别配置服务商。插件内可查看会员状态、剩余额度百分比与订阅记录，并购买会员。
 
-Deepdian Agent is currently installed from source while the project is prepared for community-plugin distribution.
+### 使用自己的模型（BYOK）
+
+在 **BYOK** 标签中选择服务商，填写模型、接口地址和密钥并保存。支持 Claude Messages API 和 OpenAI 兼容接口；语音与联网搜索也可分别配置。
+
+- 密钥保存在 Obsidian SecretStorage，不写入插件的 `data.json`。
+- 使用识图需要模型本身支持图片输入。
+- 会员托管与 BYOK 的费用、服务条款分别由对应服务商决定。
+
+## 安装
+
+需要 **Obsidian 1.13.0 或更新版本**，支持桌面端与移动端。
+
+### 社区插件
+
+打开 **设置 → 第三方插件 → 社区插件 → 浏览**，搜索 **Deepdian Agent**。社区目录若仍显示原名称，请搜索 **Wisp**，并确认仓库为 `recurengine/wisp`，安装后启用。
+
+### 手动安装
+
+从 [GitHub Releases](https://github.com/recurengine/wisp/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css`，放到：
+
+```text
+<你的知识库>/.obsidian/plugins/wisp/
+```
+
+重新加载插件并启用 **Deepdian Agent**。插件 ID 保持 `wisp`，从旧版本更新无需更换目录。
+
+[查看安装指南](https://deepdian.rrecurengine.com/guide)
+
+## 使用小技巧
+
+- 先打开一篇笔记，再问“把当前笔记整理成行动清单”。
+- 用 **Ctrl / Command + Enter** 发送消息。
+- 不同项目使用独立会话，方便保留上下文。
+- 在“关于”标签中扫码联系官方；截图或分享诊断信息前请检查隐私内容。
+
+## 数据与隐私
+
+笔记保存在自己的知识库。回答需要的笔记片段会发送给所选模型或 Deepdian 托管服务；语音、联网搜索和内容整理会按所用功能请求相应服务。请勿将插件理解为完全离线工具。
+
+本项目没有笔记后台同步或遥测功能。诊断信息会对常见密钥和令牌脱敏，分享前仍应自行检查。
+
+跨设备同步可配合 [PickPen](https://www.pickpen.net/) 使用；同步由 PickPen 独立提供。
+
+## 开发
+
+生产插件使用 Obsidian API 和浏览器 API，无需本地服务器或桌面 CLI。开发环境使用 Node.js 18+。
 
 ```bash
-git clone https://github.com/RecurEngine/wisp.git
+git clone https://github.com/recurengine/wisp.git
 cd wisp
-npm install
-npm run build
-```
-
-Copy the generated `main.js`, `manifest.json`, and `styles.css` into:
-
-```text
-<your-vault>/.obsidian/plugins/wisp/
-```
-
-Then enable **Deepdian Agent** in **Settings → Community plugins**. The generated `main.js` and `styles.css` are intentionally ignored by Git; they are release artifacts produced by `npm run build`.
-
-For development, run:
-
-```bash
-npm run dev
-```
-
-This watches `src/main.ts` and creates a development bundle with an inline source map. Use a production build before installing the bundle on a device.
-
-## Configuration
-
-Open **Settings → Deepdian Agent** and configure the chat provider first. Deepdian Agent supports:
-
-| Capability | Providers | Stored data |
-| --- | --- | --- |
-| Chat | Claude Messages API, OpenAI-compatible API | Key in Obsidian SecretStorage; endpoint, model, and prompt in plugin settings |
-| Speech-to-text | OpenAI-compatible, Deepgram, Alibaba DashScope | Key in Obsidian SecretStorage; endpoint and model in plugin settings |
-| Web search | Tavily, Brave Search | Key in Obsidian SecretStorage; endpoint and result limit in plugin settings |
-
-Use the raw key value in the corresponding field and click **Save changes**. Do not paste shell syntax such as `ANTHROPIC_AUTH_TOKEN=...`, quotes, or an exported environment variable assignment.
-
-On Obsidian Mobile, **Mobile view layout** controls whether Deepdian Agent opens as a side pane or a fullscreen view. After changing it, save the settings, close Deepdian Agent, and open it again.
-
-## Vault safety
-
-Read-only vault tools can inspect notes, folders, metadata, links, the active note, and recent notes. Tools that change notes always request explicit approval. Delete and note rename are not exposed in this MVP.
-
-Deepdian Agent only sends vault content to the configured chat provider when the agent needs a vault tool result to answer the request. Vault content is not automatically sent to web search or speech-to-text providers. Search results are treated as untrusted reference data by the agent.
-
-## Privacy and security
-
-- API keys are stored with Obsidian `SecretStorage`, not in `data.json`.
-- Network requests are made only for an explicit chat, transcription, or enabled web-search operation.
-- There is no telemetry service or background sync in this project.
-- Debug output redacts common API-key, bearer-token, and `api_key` values, but always review a diagnostic block before sharing.
-- Provider terms, retention, and data-processing policies still apply to the services you configure.
-
-See [SECURITY.md](SECURITY.md) for reporting instructions and the full sensitive-data checklist.
-
-## Project structure
-
-```text
-src/
-├── main.ts                  # Plugin lifecycle and application composition
-├── core/                    # Provider-neutral runtime, tools, errors, and contracts
-├── providers/               # Claude and OpenAI-compatible chat adapters
-├── tools/                   # Obsidian vault operations and path safety
-├── sessions/                # Persisted conversation/session state
-├── settings/                # SecretStorage, settings persistence, and settings UI
-├── views/                   # Chat view, composer, session UI, and approval modals
-├── voice/                   # Recorder, VAD, and speech-to-text adapters
-├── websearch/               # Search adapters and the read-only search_web tool
-└── i18n/                    # English and Simplified Chinese translations
-
-tests/                       # Unit tests mirroring the runtime modules
-docs/                        # Roadmap and technical direction
-```
-
-The dependency direction is intentionally simple: `main.ts` composes services; views depend on provider-neutral runtime contracts; provider adapters own protocol details; vault tools own Obsidian file operations. Production code must remain free of Node.js, Electron, `process`, and `Buffer` dependencies.
-
-## Development checks
-
-Run the full local verification before opening a pull request:
-
-```bash
+npm ci
+npm run lint
 npm run typecheck
-npm run test
+npm test
 npm run build
 ```
 
-Also manually test on Obsidian Mobile and Desktop when changing runtime behavior. At minimum, verify one chat request, one vault read, one approved write, one voice transcription, one web search, and one failure/recovery path.
+持续构建使用 `npm run dev`。正式包通过 `npm run check:release` 检查公开配置和敏感信息。发布使用 `./scripts/release.sh <版本号>`，它会验证、构建、提交所有未忽略改动，并推送分支、标签和 Release；运行前请审阅工作区。
 
-To publish a release, authenticate GitHub CLI with `gh auth login`, then pass the desired version:
+普通 HTTP 使用 Obsidian `requestUrl`；托管 SSE 和媒体下载因需要增量读取与取消，使用仅限受控端点的浏览器流式传输。运行时不引入 Node.js 或 Electron API。
 
-```bash
-./scripts/release.sh 1.0.7
-```
+- [会员集成说明](docs/membership-integration.md)
+- [测试说明](docs/TESTING.md)
+- [参与贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
 
-The script updates `manifest.json`, `package.json` and `package-lock.json`, installs locked dependencies, runs validation and the production build, then commits **all non-ignored changes** as `chore: release 1.0.7`. It atomically pushes the current branch and annotated tag to origin, then uploads the release assets to GitHub. Review pending changes before running it.
+## 许可
 
-If validation fails, edits remain uncommitted; fix the failure and rerun the same command. Existing tags/releases and version downgrades are rejected. A failure after tagging or pushing requires inspecting the completed steps before retrying; the script does not overwrite published versions.
-
-## Current limitations
-
-- Search source cards and explicit source actions are planned but not yet implemented.
-- Web page extraction, caching, retries, and additional regional search providers are not included.
-- Voice input depends on browser microphone permission and the selected provider's audio limits.
-- The real-time voice feature is input-only; there is no text-to-speech or full-duplex audio session.
-- Community-plugin publication metadata and release automation are not yet configured.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/TECHNICAL_DIRECTION.md](docs/TECHNICAL_DIRECTION.md) for the active plan.
-
-## Contributing
-
-Issues and focused pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before making a change, especially the browser-safe runtime boundary and provider ownership rules.
-
-## License
-
-Deepdian Agent is released under the [MIT License](LICENSE).
+[MIT License](LICENSE)

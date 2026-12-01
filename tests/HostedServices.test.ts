@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { MembershipClient } from "../src/membership/MembershipClient";
 import { HostedChatProvider, HostedTranscriptionProvider, HostedSearchProvider } from "../src/membership/HostedProviders";

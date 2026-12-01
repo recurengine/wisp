@@ -1213,7 +1213,7 @@
   padding-top: 0;
 }
 
-.wisp-settings-navigation h2 {
+.wisp-settings-navigation .wisp-settings-title .setting-item-name {
   margin: 0 0 6px;
   font-size: var(--font-ui-large);
 }
@@ -1423,7 +1423,7 @@
 }
 
 /* Native setting-group heading/profile rules must not add a second inset. */
-.wisp-settings .wisp-settings-navigation h2,
+.wisp-settings .wisp-settings-navigation .wisp-settings-title .setting-item-name,
 .wisp-settings .wisp-account-plan h3,
 .wisp-settings .wisp-quota-heading {
   padding-inline: 0;
@@ -1740,10 +1740,10 @@
 .wisp-about-card { width: 100%; max-width: 440px; padding: 24px; box-sizing: border-box; border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); font-size: 13px; }
 .wisp-about-header { display: flex; align-items: flex-start; gap: 10px; }
 .wisp-about-header > div { min-width: 0; }
-.wisp-settings .wisp-about-header h3 { padding: 0; margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.wisp-settings .wisp-about-header .wisp-about-title .setting-item-name { padding: 0; margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .wisp-about-header p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
 .wisp-about-contact { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--background-modifier-border); text-align: center; }
-.wisp-settings .wisp-about-contact h4 { padding: 0; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.wisp-settings .wisp-about-contact .wisp-contact-title .setting-item-name { padding: 0; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .wisp-about-contact p { margin: 0 0 16px; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
 .wisp-contact-quiet-zone { width: 204px; max-width: 100%; margin: 0 auto 14px; padding: 12px; border-radius: 8px; background: white; box-sizing: border-box; }
 .wisp-contact-qr { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; }
@@ -1816,3 +1816,8 @@
 .wisp-period-state.is-active { color: var(--text-accent); }
 .wisp-subscription-periods .wisp-period-range { margin: 5px 0 0; font-size: 11px; line-height: 1.7; color: var(--text-muted); overflow-wrap: anywhere; }
 .wisp-subscription-periods button { margin-top: 10px; min-height: 32px; font-size: 12px; }
+
+.wisp-settings .wisp-native-heading.setting-item { padding: 0; margin: 0 0 6px; border: 0; }
+.wisp-settings .wisp-native-heading .setting-item-info { margin: 0; }
+.wisp-settings .wisp-native-heading .setting-item-control { display: none; }
+.wisp-settings .wisp-contact-title .setting-item-info { text-align: center; }
