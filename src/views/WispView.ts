@@ -551,16 +551,12 @@ export class WispView extends ItemView {
 
   private renderWelcome(): void {
     if (!this.transcriptEl) return;
-    const welcome = this.transcriptEl.createDiv({ cls: "wisp-chat-welcome" });
-    welcome.createDiv({ cls: "wisp-chat-welcome-mark", text: "D" });
     if (!this.deps.isConfigured()) {
-      welcome.createEl("h3", { text: this.t("view.getStarted") });
-      welcome.createEl("p", { text: this.t("view.getStartedDesc") });
-      const openSettingsButton = welcome.createEl("button", { text: this.t("view.openSettings") });
-      openSettingsButton.addClass("wisp-chat-welcome-action");
-      this.registerDomEvent(openSettingsButton, "click", () => this.deps.openSettings());
+      this.appendError(this.t("view.configureProvider"));
       return;
     }
+    const welcome = this.transcriptEl.createDiv({ cls: "wisp-chat-welcome" });
+    welcome.createDiv({ cls: "wisp-chat-welcome-mark", text: "D" });
     welcome.createEl("h3", { text: this.t("view.workingOn") });
     welcome.createEl("p", { text: this.t("view.welcome") });
     const examples = welcome.createDiv({ cls: "wisp-chat-examples" });
@@ -873,6 +869,22 @@ export class WispView extends ItemView {
 
   private appendError(message: string, details?: string, code?: string): void {
     if (!this.transcriptEl) return;
+    const needsSetup = message === "auth" || message === this.t("view.configureProvider");
+    if (needsSetup) {
+      this.transcriptEl.querySelector(".wisp-chat-setup")?.remove();
+      const prompt = this.transcriptEl.createDiv({ cls: "wisp-chat-setup" });
+      prompt.createDiv({ cls: "wisp-chat-setup-title", text: this.t("view.setupTitle") });
+      prompt.createDiv({ cls: "wisp-chat-setup-text", text: this.t("view.signInOrConfigure") });
+      const actions = prompt.createDiv({ cls: "wisp-chat-setup-actions" });
+      if (this.deps.membership) {
+        const login = actions.createEl("button", { cls: "mod-cta", text: this.t("view.signIn") });
+        this.registerDomEvent(login, "click", () => this.deps.membership?.open(false));
+      }
+      const configure = actions.createEl("button", { text: this.t("view.configureKey") });
+      this.registerDomEvent(configure, "click", () => this.deps.openSettings());
+      this.scrollToBottom();
+      return;
+    }
     const card = this.transcriptEl.createDiv({ cls: "wisp-chat-error" });
     const heading = card.createDiv({ cls: "wisp-chat-error-heading" });
     heading.createSpan({ text: this.t("view.requestFailed") });

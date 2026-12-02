@@ -26,13 +26,13 @@ import { installObsidianDom } from "./helpers/obsidian-dom";
 const views: WispView[] = [];
 beforeEach(installObsidianDom);
 afterEach(async () => { for (const view of views.splice(0)) await view.onClose(); document.body.replaceChildren(); });
-async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"]) {
+async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured = true) {
   const root = document.createElement("div");
   root.append(document.createElement("div"), document.createElement("div"));
   document.body.append(root);
   const view = new WispView({ containerEl: root } as never, {
     createRuntime: () => runtime, getMaxSteps: () => 10, requestToolApproval: async () => "approve",
-    isDebugMode: () => false, isConfigured: () => true, openSettings: () => {},
+    isDebugMode: () => false, isConfigured: () => configured, openSettings: () => {},
     mobileLayout: "side", createTranscriptionProvider: () => null,
     sessionStore: store, i18n: new I18n("en"), membership
   });
@@ -241,4 +241,38 @@ it("shows pricing on a quota failure and after reopening, without the generic En
  await vi.waitFor(()=>expect(store.active().runs.at(-1)?.status).toBe("failed"));
  const reopened=await openView(store,runtime,membership);
  expect(reopened.root.querySelector<HTMLAnchorElement>(".wisp-quota-upgrade")?.href).toBe("https://example.com/pricing");
+});
+
+it("guides an unauthenticated chat to sign in or configure a key", async () => {
+  const store = new SessionStore(storage() as never);
+  await store.load();
+  const open = vi.fn();
+  const runtime = new LiteAgentRuntime({ async *stream() {
+    await Promise.resolve();
+    throw new Error("auth");
+    yield { type: "text", text: "unreachable" };
+  } }, new LiteAgentToolRegistry());
+  const { root } = await openView(store, runtime, { client: {} as never, open });
+  send(root, "Hello");
+  await vi.waitFor(() => expect(root.querySelector(".wisp-chat-setup-text")?.textContent).toContain("Before chatting"));
+  expect(root.querySelector(".wisp-chat-error")).toBeNull();
+  expect(root.querySelector(".wisp-chat-setup pre")).toBeNull();
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>(".wisp-chat-setup button")];
+  expect(buttons.some(b => b.textContent === "Configure API key")).toBe(true);
+  buttons.find(b => b.textContent === "Sign in")!.click();
+  expect(open).toHaveBeenCalledWith(false);
+});
+
+
+it("shows setup guidance immediately when opening an unconfigured plugin", async () => {
+  const store = new SessionStore(storage() as never);
+  await store.load();
+  const runtime = new LiteAgentRuntime({ async *stream() { yield { type: "text", text: "unused" }; } }, new LiteAgentToolRegistry());
+  const open = vi.fn();
+  const { root } = await openView(store, runtime, { client: {} as never, open }, false);
+  expect(root.querySelector(".wisp-chat-setup-text")?.textContent).toContain("Before chatting");
+  expect(root.querySelector(".wisp-chat-error")).toBeNull();
+  expect(root.querySelector("textarea")?.value).toBe("");
+  [...root.querySelectorAll<HTMLButtonElement>(".wisp-chat-setup button")].find(b => b.textContent === "Sign in")!.click();
+  expect(open).toHaveBeenCalledWith(false);
 });

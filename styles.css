@@ -1815,3 +1815,40 @@
 .wisp-settings .wisp-native-heading .setting-item-info { margin: 0; }
 .wisp-settings .wisp-native-heading .setting-item-control { display: none; }
 .wisp-settings .wisp-contact-title .setting-item-info { text-align: center; }
+
+.wisp-chat-setup {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.wisp-chat-setup-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.wisp-chat-setup-text {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.wisp-chat-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.wisp-chat-setup-actions button {
+  height: auto;
+  min-height: 34px;
+  padding: 7px 14px;
+  white-space: normal;
+  line-height: 1.4;
+}

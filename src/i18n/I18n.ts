@@ -348,6 +348,10 @@ const english = {
   "settings.preset.qwen": "Qwen (DashScope)",
   "view.getStarted": "Set up Deepdian Agent",
   "view.getStartedDesc": "Add a provider and API key to start chatting with your vault.",
+  "view.setupTitle": "Let’s get started",
+  "view.signInOrConfigure": "Before chatting, sign in to use Deepdian Agent services, or open BYOK settings to configure your own provider and API key.",
+  "view.signIn": "Sign in",
+  "view.configureKey": "Configure API key",
   "view.openSettings": "Open settings",
   "command.open": "Open Deepdian Agent"
 } as const;
@@ -700,6 +704,10 @@ const chinese: Record<keyof typeof english, string> = {
   "settings.preset.qwen": "Qwen（通义千问）",
   "view.getStarted": "开始使用 Deepdian Agent",
   "view.getStartedDesc": "添加一个 Provider 和 API Key，即可与你的 Vault 对话。",
+  "view.setupTitle": "开始使用 Deepdian Agent",
+  "view.signInOrConfigure": "开始聊天前，请先登录以使用 Deepdian Agent 服务，或前往 BYOK 设置配置自己的模型和 API Key。",
+  "view.signIn": "去登录",
+  "view.configureKey": "配置自己的 API Key",
   "view.openSettings": "打开设置",
   "command.open": "打开 Deepdian Agent"
 };

@@ -98,7 +98,7 @@ export default class WispPlugin extends Plugin {
   }
 
   private isConfigured(): boolean {
-    return this.membership.useHosted || Boolean(this.wispSettings.apiKey.trim() && this.wispSettings.baseUrl.trim() && this.wispSettings.model.trim());
+    return this.membership.useHosted ? this.membership.signedIn : Boolean(this.wispSettings.apiKey.trim() && this.wispSettings.baseUrl.trim() && this.wispSettings.model.trim());
   }
 
   private openSettings(page: "account" | "byok" = "account", purchase = false): void {
