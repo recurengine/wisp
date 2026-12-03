@@ -34,6 +34,7 @@ export function renderHelp(root: HTMLElement, i18n: I18n): void {
     tr.createEl("td",{text:t(keys[1])});tr.createEl("td",{text:t(keys[2])});
   }
   paragraph(partial,"help.boundary");
+  const skills=section("help.skills");paragraph(skills,"help.skillsBody");
   const start=section("help.start");const steps=start.createEl("ol");
   for(const key of ["help.step1","help.step2","help.step3"] as const)steps.createEl("li",{text:t(key)});
 }

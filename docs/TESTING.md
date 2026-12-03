@@ -109,3 +109,9 @@ requestUrl cannot cancel the already-sent transport request.
 The settings tab uses real declarative definitions, retaining explicit Save changes,
 SecretStorage for keys, provider-default switching and connection tests. Verify
 settings search, saving and secret masking in Obsidian 1.13 on Desktop and Android.
+
+## Local agent skills
+
+See [本地技能与扩展能力](local-agent-skills.md) for the schema, device matrix,
+visual previews and the real-device smoke checklist. Browser previews and mocked
+adapter tests do not certify Obsidian Desktop/Mobile or real Excalidraw execution.

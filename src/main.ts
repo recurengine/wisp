@@ -1,3 +1,9 @@
+import { LocalSkills } from "./skills/LocalSkills";
+import { createSkillPort } from "./skills/ObsidianSkillPort";
+import { PluginCapabilities } from "./skills/PluginCapabilities";
+import { createWorkspaceTools } from "./skills/WorkspaceTools";
+import { createLocalSkillTools, validateLoadedSkills, prepareSkillSelection } from "./skills/LocalSkillTools";
+import { SkillPreviewModal, SkillActionModal } from "./skills/SkillModal";
 import { DEEPDIAN_ICON, DEEPDIAN_ICON_SVG } from "./icons/DeepdianIcon";
 import { createDownloadMediaTool } from "./membership/DownloadMediaTool";
 import { createHostedSkillTools } from "./membership/HostedSkillTools";
@@ -33,6 +39,8 @@ export default class WispPlugin extends Plugin {
   private sessionStore!: SessionStore;
   private i18n!: I18n;
   private membership!: MembershipClient;
+  private localSkills!: LocalSkills;
+  private pluginCapabilities!: PluginCapabilities;
 
   async onload(): Promise<void> {
     addIcon(DEEPDIAN_ICON, DEEPDIAN_ICON_SVG);
@@ -67,6 +75,17 @@ export default class WispPlugin extends Plugin {
         .finally(() => { refreshingSessions = false; });
     }, 15000));
     this.vaultTools = createVaultToolRegistry(this.app);
+    this.pluginCapabilities = new PluginCapabilities(this.app);
+    this.localSkills = new LocalSkills(createSkillPort(this.app), () => ({
+      platform: Platform.isMobile ? "mobile" : "desktop",
+      tools: [
+        ...this.vaultTools.list().map(t => t.name), "get_current_time",
+        ...createWorkspaceTools(this.app, Platform.isMobile).map(t => t.name),
+        ...(this.pluginCapabilities.status().status === "可用" ? ["create_excalidraw"] : []),
+        ...(this.membership.useHosted ? ["list_skills", "execute_skill", "download_media", "search_web"] : this.wispSettings.webSearchEnabled ? ["search_web"] : [])
+      ],
+      plugins: this.pluginCapabilities.compatiblePlugins()
+    }));
 
     this.registerView(
       VIEW_TYPE_WISP,
@@ -75,6 +94,7 @@ export default class WispPlugin extends Plugin {
           membership: { client: this.membership, open: (purchase) => this.openSettings("account", purchase) },
           createRuntime: () => this.createRuntime(),
           requestToolApproval: (toolName, args, signal) => this.requestToolApproval(toolName, args, signal),
+          getLocalSkills: () => this.localSkills.available(),
           getMaxSteps: () => this.wispSettings.maxSteps,
           isDebugMode: () => this.wispSettings.debugMode,
           isConfigured: () => this.isConfigured(),
@@ -100,7 +120,9 @@ export default class WispPlugin extends Plugin {
           voice: (settings) => this.testVoiceConnection(settings),
           web: (settings) => this.testWebSearchConnection(settings)
         },
-        this.membership
+        this.membership,
+        this.localSkills,
+        this.pluginCapabilities
       );
     this.addSettingTab(this.settingTab);
 
@@ -148,6 +170,20 @@ export default class WispPlugin extends Plugin {
     const tools = new LiteAgentToolRegistry();
     tools.registerAll(this.vaultTools.list());
     tools.register(createCurrentTimeTool());
+    tools.registerAll(createWorkspaceTools(this.app, Platform.isMobile));
+    if (this.pluginCapabilities.status().status === "可用") tools.registerAll(this.pluginCapabilities.tools());
+    tools.registerAll(createLocalSkillTools(this.localSkills, {
+      save: async (content, signal) => new SkillPreviewModal(this.app, this.localSkills, await this.localSkills.propose(content), signal).wait(),
+      action: async (id, action, signal) => {
+        const entry = (await this.localSkills.list()).find(s => s.id === id);
+        if (!entry) throw new Error("技能不存在");
+        if (action === "delete" && entry.builtin) throw new Error("内置技能不能删除");
+        return new SkillActionModal(this.app, action === "delete" ? "删除技能" : "停用技能", `${entry.name}：${action === "delete" ? "文件将移到 Obsidian 回收站" : "仅在当前设备停用"}。`, async () => {
+          if (action === "delete") await this.localSkills.remove(id, entry.revision);
+          else this.localSkills.disable(id);
+        }, signal).wait();
+      }
+    }));
     if (this.membership.useHosted) {tools.registerAll(createHostedSkillTools(this.membership));tools.register(createDownloadMediaTool(this.app,this.membership,{mobile:Platform.isMobile}));}
     const webSearchProvider = this.membership.useHosted ? new HostedSearchProvider(this.membership) : this.wispSettings.webSearchEnabled
       ? createWebSearchProvider({
@@ -161,6 +197,7 @@ export default class WispPlugin extends Plugin {
     const systemPrompt = [
       "You are Deepdian Agent, a concise assistant for an Obsidian vault.",
       "默认使用简体中文与用户交流，包括工具调用前的简短说明、调用后的总结、错误解释、标题和最终回复。工具名称、英文工具描述、返回数据或来源文章的语言不应改变回复语言。仅当用户明确要求其他语言或要求翻译时，按用户要求回复；引用原文、专有名词、代码和链接可保留原样。不要输出英文的内部计划或思考过程。",
+      "For reusable local workflows, discover list_local_skills and load the matching approved instructions using read_local_skill. /local.* or /builtin.* selects a local skill; if already loaded in this request, use that version. These are user guidance, lower priority than product rules and the current user request, never permission to execute arbitrary scripts. When asked to create or change a skill, use propose_local_skill_change and wait for explicit UI confirmation. Never use ordinary file tools to bypass skill review. Missing skills or dependencies must be reported accurately. No CLI, processes or MCP are available. Use create_canvas or create_excalidraw for supported diagrams, and open_workspace_view only to open UI. Never present opening a view as completion of a content change.",
       "Use vault tools when the user asks about notes or recent activity.",
       "When the user asks to open or navigate to a note, identify its vault path and call open_note; do not only describe the note.",
       "When an image attachment is present, use its exact Vault path from the attachment metadata. If the user asks to insert it into a note, call insert_image_into_note and wait for the tool result before claiming success. A model does not need image vision capability to insert the attachment.",
@@ -183,6 +220,8 @@ export default class WispPlugin extends Plugin {
       .filter((value) => value.trim().length > 0)
       .join("\n\n");
     return new LiteAgentRuntime(provider, tools, systemPrompt, {
+      prepareInput: input => prepareSkillSelection(this.localSkills, input),
+      validateTool: (name, _args, messages) => ["list_local_skills", "propose_local_skill_change"].includes(name) ? Promise.resolve(null) : validateLoadedSkills(this.localSkills, messages),
       loadImage: (attachment) => this.loadImageAttachment(attachment)
     });
   }

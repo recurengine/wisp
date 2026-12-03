@@ -27,7 +27,7 @@ import { installObsidianDom } from "./helpers/obsidian-dom";
 const views: WispView[] = [];
 beforeEach(installObsidianDom);
 afterEach(async () => { for (const view of views.splice(0)) await view.onClose(); document.body.replaceChildren(); });
-async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured: boolean | (() => boolean) = true) {
+async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured: boolean | (() => boolean) = true, getLocalSkills?: ConstructorParameters<typeof WispView>[1]["getLocalSkills"]) {
   const root = document.createElement("div");
   root.append(document.createElement("div"), document.createElement("div"));
   document.body.append(root);
@@ -35,7 +35,7 @@ async function openView(store: SessionStore, runtime: LiteAgentRuntime, membersh
     createRuntime: () => runtime, getMaxSteps: () => 10, requestToolApproval: async () => "approve",
     isDebugMode: () => false, isConfigured: () => typeof configured === "function" ? configured() : configured, openSettings: () => {},
     mobileLayout: "side", createTranscriptionProvider: () => null,
-    sessionStore: store, i18n: new I18n("en"), membership
+    sessionStore: store, i18n: new I18n("en"), membership, getLocalSkills
   });
   views.push(view);
   await view.onOpen();
@@ -323,4 +323,12 @@ it("shows and selects a new conversation tab after clicking plus",async()=>{
  await vi.waitFor(()=>expect(root.querySelectorAll(".wisp-chat-session-tab")).toHaveLength(2));
  expect(store.active().id).not.toBe(previous);
  expect(root.querySelectorAll(".wisp-chat-session-tab.is-active")).toHaveLength(1);
+});
+
+it("selects a local skill from slash menu without sending or clearing the draft",async()=>{
+ const store=new SessionStore(storage() as never);await store.load();let requests=0;const runtime=new LiteAgentRuntime({async *stream(){requests++;yield {type:"text",text:"ok"};}},new LiteAgentToolRegistry());
+ const {root}=await openView(store,runtime,undefined,true,async()=>[{id:"local.test",name:"整理笔记",description:"按步骤整理",status:"可用"} as never]);
+ const input=root.querySelector("textarea")!;input.value="/";input.dispatchEvent(new Event("input"));
+ await vi.waitFor(()=>expect(root.querySelector(".wisp-skill-option")).toBeTruthy());root.querySelector<HTMLButtonElement>(".wisp-skill-option")!.click();
+ expect(input.value).toBe("/local.test ");expect(root.querySelector<HTMLElement>(".wisp-skill-menu")!.hidden).toBe(true);expect(requests).toBe(0);
 });

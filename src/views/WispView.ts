@@ -1,3 +1,4 @@
+import type { SkillEntry } from "../skills/LocalSkills";
 import { DEEPDIAN_ICON } from "../icons/DeepdianIcon";
 import { DownloadProgressList } from "./DownloadProgress";
 import type { MembershipClient } from "../membership/MembershipClient";
@@ -25,6 +26,7 @@ export interface WispViewDeps {
   readonly membership?: { client: MembershipClient; open: (purchase: boolean) => void };
   readonly createRuntime: () => LiteAgentRuntime | null;
   readonly requestToolApproval: (toolName: string, args: unknown, signal?: AbortSignal) => Promise<ToolApprovalDecision>;
+  readonly getLocalSkills?: () => Promise<SkillEntry[]>;
   readonly getMaxSteps: () => number;
   readonly isDebugMode: () => boolean;
   readonly isConfigured: () => boolean;
@@ -183,17 +185,52 @@ export class WispView extends ItemView {
     stopButton.disabled = true;
     cancelRecordingButton.disabled = true;
 
-    this.registerDomEvent(sendButton, "click", () => void this.submit());
+    this.registerDomEvent(sendButton, "click", () => {skillMenu.hidden=true;skillMenuVersion++;void this.submit();});
     this.registerDomEvent(attachImageButton, "click", () => void this.selectImage());
     this.registerDomEvent(stopButton, "click", () => this.stop());
     this.registerDomEvent(micButton, "click", () => void this.toggleRecording());
     this.registerDomEvent(realtimeMicButton, "click", () => void this.toggleRealtimeRecording());
     this.registerDomEvent(cancelRecordingButton, "click", () => this.cancelRecording());
+    const skillMenu = composerBox.createDiv({cls:"wisp-skill-menu",attr:{role:"listbox","aria-label":"选择技能"}});
+    skillMenu.hidden = true;
+    let skillMenuVersion = 0;
+    this.registerDomEvent(skillMenu, "keydown", event => {
+      const buttons = [...skillMenu.querySelectorAll<HTMLButtonElement>("button")];
+      let index = buttons.indexOf(skillMenu.ownerDocument.activeElement as HTMLButtonElement);
+      if(event.key === "Escape") {skillMenu.hidden=true;skillMenuVersion++;inputEl.focus();event.preventDefault();return;}
+      if(event.key === "ArrowDown") index=(index+1)%buttons.length;
+      else if(event.key === "ArrowUp") index=(index-1+buttons.length)%buttons.length;
+      else if(event.key === "Home") index=0;
+      else if(event.key === "End") index=buttons.length-1;
+      else return;
+      event.preventDefault();buttons[index]?.focus();
+    });
     this.registerDomEvent(inputEl, "input", () => {
+      const version = ++skillMenuVersion;
+      const match = /^\/([^\s]*)$/.exec(inputEl.value);
+      skillMenu.hidden = true;
+      if (match && this.deps.getLocalSkills) void this.deps.getLocalSkills().then(entries => {
+        if (version !== skillMenuVersion) return;
+        skillMenu.empty();
+        const query = match[1].toLowerCase();
+        const filtered = entries.filter(s => `${s.id} ${s.name}`.toLowerCase().includes(query));
+        if (!filtered.length) skillMenu.createEl("p",{text:"没有可用技能，请先在设置 → 技能中启用。"});
+        for (const skill of filtered) {
+          const button = skillMenu.createEl("button",{attr:{type:"button",role:"option"},cls:"wisp-skill-option"});
+          button.createEl("strong",{text:skill.name});button.createSpan({text:skill.description});
+          button.addEventListener("click",()=>{inputEl.value=`/${skill.id} `;skillMenu.hidden=true;skillMenuVersion++;this.resizeInput();this.updateInputState();inputEl.focus();});
+        }
+        skillMenu.hidden = false;
+      }).catch(()=>{skillMenu.hidden=true;});
+
       this.resizeInput();
       this.updateInputState();
     });
     this.registerDomEvent(inputEl, "keydown", (event) => {
+      if (!skillMenu.hidden && event.key === "Escape") {skillMenu.hidden=true;skillMenuVersion++;event.preventDefault();return;}
+      if (!skillMenu.hidden && event.key === "ArrowDown") {skillMenu.querySelector<HTMLButtonElement>("button")?.focus();event.preventDefault();return;}
+
+      if (event.key === "Enter") {skillMenu.hidden=true;skillMenuVersion++;}
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         void this.submit();

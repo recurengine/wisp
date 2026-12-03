@@ -1879,3 +1879,36 @@
 .wisp-help ol > li::before { content: counter(help-step) "."; color: var(--text-muted); }
 .wisp-settings-tabs { overflow-x: auto; }
 .wisp-settings-tabs button { flex-shrink: 0; white-space: nowrap; }
+
+/* Local skills reuse the settings theme and compact card rhythm. */
+.wisp-skills-setting { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.wisp-skills-intro p { margin: 8px 0 0; }
+.wisp-skills-muted { color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.wisp-skills-sections, .wisp-skills-controls, .wisp-skills-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wisp-skills-sections { border-bottom: 1px solid var(--background-modifier-border); padding-bottom: 12px; }
+.wisp-skills-sections button[aria-selected="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.wisp-skills-controls input[type="search"] { flex: 1 1 180px; min-width: 0; }
+.wisp-skills-content { display: flex; flex-direction: column; gap: 12px; }
+.wisp-skill-card { border: 1px solid var(--background-modifier-border); border-radius: 12px; padding: 16px; background: var(--background-primary); }
+.wisp-skill-card p { margin: 8px 0; }
+.wisp-skill-card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wisp-skill-status { display: inline-block; color: var(--text-muted); background: var(--background-secondary); border-radius: 6px; padding: 3px 8px; font-size: var(--font-ui-smaller); }
+.wisp-skill-status.is-available { color: var(--text-accent); }
+.wisp-skills-actions { margin-top: 14px; }
+.wisp-skill-body { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-text); font-size: var(--font-ui-small); max-height: 320px; overflow-y: auto; padding: 12px; border-radius: 8px; background: var(--background-secondary); }
+.wisp-skills-error { color: var(--text-error); white-space: pre-wrap; }
+.wisp-skills-empty { padding: 24px 16px; border: 1px dashed var(--background-modifier-border); border-radius: 12px; color: var(--text-muted); }
+.wisp-skills-file-input { display: none; }
+.wisp-skill-editor { width: 100%; min-height: 340px; resize: vertical; font-family: var(--font-monospace); font-size: var(--font-ui-small); }
+.wisp-skill-modal { max-width: 720px; }
+.wisp-skill-modal > p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wisp-skill-menu { max-height: 240px; overflow-y: auto; border: 1px solid var(--background-modifier-border); border-radius: 8px; padding: 6px; background: var(--background-primary); }
+.wisp-skill-menu[hidden] { display: none; }
+.wisp-skill-option { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; height: auto; padding: 10px; box-shadow: none; white-space: normal; text-align: left; }
+.wisp-skill-option span { color: var(--text-muted); font-size: var(--font-ui-small); }
+.wisp-device .wisp-skills-actions button { min-height: 36px; }
+.wisp-skill-form { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+.wisp-skill-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-ui-small); }
+.wisp-skill-field input, .wisp-skill-field textarea { width: 100%; }
+.wisp-skill-field textarea { min-height: 150px; resize: vertical; }
+.wisp-skills-actions label { display: inline-flex; align-items: center; gap: 6px; }

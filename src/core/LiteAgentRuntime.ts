@@ -24,6 +24,8 @@ export interface LiteAgentRunOptions {
 }
 
 export interface LiteAgentRuntimeDeps {
+  readonly prepareInput?: (input: string) => Promise<LiteAgentMessage[]>;
+  readonly validateTool?: (name: string, args: unknown, messages: readonly LiteAgentMessage[]) => Promise<string | null>;
   readonly loadImage?: (attachment: LiteAgentImageAttachment) => Promise<string | null>;
 }
 
@@ -45,6 +47,7 @@ export class LiteAgentRuntime {
         ...((options.attachments?.length ?? 0) > 0 ? { attachments: options.attachments } : {}) }],
       operations: []
     };
+    if (!options.resume && this.deps.prepareInput) run.messages.push(...await this.deps.prepareInput(input));
     if (options.resume) {
       closePendingCalls(run);
       run.messages.push({ role: "system", content: "Continue the interrupted task using the recorded tool results. Do not repeat successful writes. Read current notes again before further edits." });
@@ -120,11 +123,14 @@ export class LiteAgentRuntime {
 
           let result: LiteAgentToolResult;
           let uncertain = false;
+          const invalidSkill = await this.deps.validateTool?.(call.name, call.arguments, messages);
           const previousWrite = tool?.mutates ? completedWrites.find((previous) => previous.call.name === call.name && stableArguments(previous.call.arguments) === stableArguments(call.arguments)) : undefined;
           if (previousWrite?.result) {
             result = previousWrite.result;
           } else if (!tool) {
             result = { ok: false, error: `Unknown tool: ${call.name}` };
+          } else if (invalidSkill) {
+            result = { ok: false, error: invalidSkill };
           } else if (tool.mutates && !(await options.approveTool?.(tool.name, call.arguments) ?? false)) {
             result = { ok: false, error: "User approval required" };
             approvalDenied = true;
@@ -135,7 +141,8 @@ export class LiteAgentRuntime {
             await checkpoint();
             if (options.signal?.aborted) { operation.status = "planned"; return; }
             try {
-              result = await tool.execute(call.arguments, options.signal, {reportProgress:progress=>{
+              const invalidAfterApproval = await this.deps.validateTool?.(call.name, call.arguments, messages);
+              result = invalidAfterApproval ? {ok: false, error: invalidAfterApproval} : await tool.execute(call.arguments, options.signal, {reportProgress:progress=>{
                 try {options.onToolProgress?.(call.id,tool.name,progress);}catch{/* Presentation failures must not interrupt a file operation. */}
               }});
             } catch (error) {

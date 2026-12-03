@@ -1,0 +1,305 @@
+import { type App } from "obsidian";
+import {
+  type LocalSkills,
+  type SkillEntry,
+  message,
+  serializeSkill,
+} from "./LocalSkills";
+import { PluginCapabilities } from "./PluginCapabilities";
+import { SkillActionModal, SkillEditorModal } from "./SkillModal";
+export function renderSkillsSettings(
+  root: HTMLElement,
+  app: App,
+  skills: LocalSkills,
+  capabilities: PluginCapabilities,
+): void {
+  root.empty();
+  root.addClass("wisp-skills-setting");
+  root.setAttribute("role", "tabpanel");
+  root.setAttribute("aria-labelledby", "wisp-settings-skills-tab");
+  const heading = root.createDiv({ cls: "wisp-skills-intro" });
+  heading.createEl("strong", { text: "让 Deepdian 学会你的工作方法" });
+  heading.createEl("p", {
+    text: "技能保存在 Deepdian/skills/，可随 Vault 同步。各设备分别启用；第三方能力取决于当前设备已安装的插件。执行时相关说明会发送给当前选择的模型服务。",
+    cls: "wisp-skills-muted",
+  });
+  const tabs = root.createDiv({
+    cls: "wisp-skills-sections",
+    attr: { role: "tablist", "aria-label": "技能分类" },
+  });
+  const controls = root.createDiv({ cls: "wisp-skills-controls" }),
+    content = root.createDiv({ cls: "wisp-skills-content" });
+  const error = root.createEl("p", {
+    cls: "wisp-skills-error",
+    attr: { role: "alert" },
+  });
+  let section: "mine" | "builtin" | "capabilities" = "mine",
+    query = "",
+    generation = 0;
+  const fail = (e: unknown) => {
+    error.textContent = message(e);
+  };
+  const action = (operation: () => Promise<unknown>) => {
+    void operation().then(refresh).catch(fail);
+  };
+  const search = controls.createEl("input", {
+    attr: { type: "search", placeholder: "搜索技能", "aria-label": "搜索技能" },
+  });
+  search.addEventListener("input", () => {
+    query = search.value;
+    void refresh();
+  });
+  controls
+    .createEl("button", { text: "新增技能", cls: "mod-cta" })
+    .addEventListener("click", () =>
+      new SkillEditorModal(app, skills, undefined, () => void refresh()).open(),
+    );
+  const importButton = controls.createEl("button", { text: "导入" }),
+    picker = controls.createEl("input", {
+      cls: "wisp-skills-file-input",
+      attr: {
+        type: "file",
+        accept: ".md,text/markdown",
+        "aria-label": "导入 SKILL.md",
+      },
+    });
+  importButton.addEventListener("click", () => picker.click());
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    if (!file) return;
+    if (file.size > 65536) {
+      fail(new Error("文件不能超过 64 KiB"));
+      return;
+    }
+    void file
+      .text()
+      .then((source) => {
+        new SkillEditorModal(app, skills, source, () => void refresh()).open();
+      })
+      .catch(fail);
+    picker.value = "";
+  });
+  controls
+    .createEl("button", { text: "刷新" })
+    .addEventListener("click", () => void refresh());
+  for (const [key, label] of [
+    ["mine", "我的技能"],
+    ["builtin", "内置技能"],
+    ["capabilities", "扩展能力"],
+  ] as const) {
+    const button = tabs.createEl("button", {
+      text: label,
+      attr: {
+        type: "button",
+        role: "tab",
+        "aria-selected": String(section === key),
+      },
+    });
+    button.dataset.section = key;
+    button.addEventListener("click", () => {
+      section = key;
+      void refresh();
+    });
+    button.addEventListener("keydown", (event) => {
+      const keys = ["mine", "builtin", "capabilities"] as const;
+      let index = keys.indexOf(key);
+      if (event.key === "ArrowRight") index = (index + 1) % 3;
+      else if (event.key === "ArrowLeft") index = (index + 2) % 3;
+      else if (event.key === "Home") index = 0;
+      else if (event.key === "End") index = 2;
+      else return;
+      event.preventDefault();
+      section = keys[index];
+      void refresh();
+      tabs
+        .querySelector<HTMLButtonElement>(`[data-section="${section}"]`)
+        ?.focus();
+    });
+  }
+  async function refresh(): Promise<void> {
+    const version = ++generation;
+    error.textContent = "";
+    for (const b of tabs.querySelectorAll<HTMLButtonElement>("button")) {
+      b.setAttribute("aria-selected", String(b.dataset.section === section));
+      b.tabIndex = b.dataset.section === section ? 0 : -1;
+    }
+    controls.hidden = section === "capabilities";
+    if (section === "capabilities") {
+      content.empty();
+      const c = capabilities.status();
+      const card = content.createDiv({ cls: "wisp-skill-card" });
+      card.createEl("strong", { text: c.name });
+      card.createEl("p", { text: c.description });
+      card.createEl("p", {
+        text: `${c.platforms} · ${c.version || "未安装"}`,
+        cls: "wisp-skills-muted",
+      });
+      card.createSpan({ text: c.status, cls: "wisp-skill-status" });
+      const button = card.createEl("button", {
+        text: c.enabled ? "撤销本机授权" : "授权在本机使用",
+        cls: c.enabled ? "" : "mod-cta",
+      });
+      button.disabled = !c.enabled && !["未授权", "可用"].includes(c.status);
+      button.addEventListener("click", () =>
+        action(async () => {
+          if (c.enabled) {
+            capabilities.setEnabled(false);
+            return;
+          }
+          await new SkillActionModal(
+            app,
+            "启用 Excalidraw 能力",
+            "允许 Deepdian 使用已安装的 Excalidraw 创建新绘图。每次写入仍遵循任务审批；不会自动安装插件。",
+            async () => {
+              capabilities.setEnabled(true);
+            },
+          ).wait();
+        }),
+      );
+      const native = content.createDiv({ cls: "wisp-skill-card" });
+      native.createEl("strong", { text: "Obsidian 原生能力" });
+      native.createEl("p", {
+        text: "读取、搜索、编辑笔记，创建 Canvas、打开工作区视图。桌面支持分栏打开；手机使用标签页。具体写入仍需审批。",
+      });
+      const boundary = content.createEl("p", {
+        text: "仅接入已适配的插件。安装任意插件不会自动开放它的全部 API；本次不支持进程、CLI 或 MCP。",
+        cls: "wisp-skills-muted",
+      });
+      boundary.setAttribute("role", "note");
+      return;
+    }
+    try {
+      const entries = await skills.list();
+      if (version !== generation) return;
+      content.empty();
+      const selected = entries.filter(
+        (s) =>
+          s.builtin === (section === "builtin") &&
+          `${s.name} ${s.description} ${s.id}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      );
+      if (!selected.length) {
+        const empty = content.createDiv({ cls: "wisp-skills-empty" });
+        empty.createEl("strong", {
+          text: query ? "没有匹配的技能" : "还没有自定义技能",
+        });
+        empty.createEl("p", {
+          text: "从内置技能复制，或直接对 Deepdian 说“把这个流程保存为技能”。也可以新增或导入 SKILL.md。",
+        });
+      }
+      for (const s of selected) renderEntry(s);
+    } catch (e) {
+      if (version === generation) fail(e);
+    }
+  }
+  function renderEntry(s: SkillEntry): void {
+    const card = content.createDiv({ cls: "wisp-skill-card" }),
+      header = card.createDiv({ cls: "wisp-skill-card-header" });
+    header.createEl("strong", { text: s.name });
+    header.createSpan({
+      text: s.status,
+      cls: `wisp-skill-status${s.status === "可用" ? " is-available" : ""}`,
+    });
+    if (s.description) card.createEl("p", { text: s.description });
+    card.createEl("p", {
+      text: `${s.id} · ${s.platforms.map((p) => (p === "desktop" ? "桌面端" : "手机端")).join(" / ")}`,
+      cls: "wisp-skills-muted",
+    });
+    const details = card.createEl("details");
+    details.createEl("summary", { text: "查看说明与依赖" });
+    details.createEl("p", { text: `使用时机：${s.when_to_use}` });
+    details.createEl("p", {
+      text: `能力：${s.requires_tools.join("、") || "无"}；插件：${s.requires_plugins.join("、") || "无"}`,
+    });
+    details.createEl("pre", { text: s.body, cls: "wisp-skill-body" });
+    if (s.path)
+      details.createEl("p", { text: s.path, cls: "wisp-skills-muted" });
+    const buttons = card.createDiv({ cls: "wisp-skills-actions" });
+    if (s.revision) {
+      const toggle = buttons.createEl("button", {
+        text:
+          s.status === "可用"
+            ? "停用"
+            : s.status.includes("待复核")
+              ? "复核并启用"
+              : "在本机启用",
+        cls: s.status === "可用" ? "" : "mod-cta",
+      });
+      toggle.addEventListener("click", () =>
+        action(async () => {
+          if (s.status === "可用") {
+            skills.disable(s.id);
+            return;
+          }
+          await new SkillActionModal(
+            app,
+            "确认启用技能",
+            `${s.name}\n${s.description}\n\n${s.body}\n\n所需能力：${s.requires_tools.join("、") || "无"}。具体操作仍遵循审批。`,
+            () => skills.enable(s.id, s.revision),
+          ).wait();
+        }),
+      );
+    }
+    if (!s.revision) {
+      buttons
+        .createEl("button", { text: "打开文件修复" })
+        .addEventListener("click", () => {
+          void app.workspace.openLinkText(s.path, "", true).catch(fail);
+        });
+      return;
+    }
+    buttons
+      .createEl("button", { text: s.builtin ? "复制并编辑" : "编辑" })
+      .addEventListener("click", () => {
+        const skill = s.builtin
+          ? {
+              ...s,
+              id: `local.${s.id.slice(8)}-copy`,
+              name: `${s.name}（自定义）`,
+            }
+          : s;
+        new SkillEditorModal(
+          app,
+          skills,
+          s.revision ? serializeSkill(skill) : undefined,
+          () => void refresh(),
+        ).open();
+      });
+    if (!s.builtin && s.revision) {
+      buttons
+        .createEl("button", { text: "打开文件" })
+        .addEventListener("click", () => {
+          void app.workspace.openLinkText(s.path, "", true).catch(fail);
+        });
+      buttons
+        .createEl("button", { text: "导出" })
+        .addEventListener("click", () => {
+          const url = URL.createObjectURL(
+            new Blob([serializeSkill(s)], {
+              type: "text/markdown;charset=utf-8",
+            }),
+          );
+          const link = card.createEl("a", {
+            attr: { href: url, download: `${s.id.slice(6)}-SKILL.md` },
+          });
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      buttons
+        .createEl("button", { text: "删除" })
+        .addEventListener("click", () =>
+          action(async () => {
+            await new SkillActionModal(
+              app,
+              "删除技能",
+              `将“${s.name}”移到 Obsidian 回收站。仅删除此技能文件。`,
+              () => skills.remove(s.id, s.revision),
+            ).wait();
+          }),
+        );
+    }
+  }
+  void refresh();
+}
