@@ -1918,3 +1918,4 @@
 @media (pointer: coarse) {
   .wisp-skills-setting button, .wisp-skill-modal button { min-height: 40px; }
 }
+.wisp-skills-controls[hidden], .wisp-skill-form[hidden] { display: none; }
