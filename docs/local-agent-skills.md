@@ -90,7 +90,7 @@ Copilot 参考核对了官方文档及本机 4.1.0 安装包：第三方专用�
 
 ### 安装记录
 
-2026-12-03 从官方 Release 补装到 flyhuang：Dataview manifest 0.5.68（官方 tag 0.5.70 的资源）、Tasks 8.7.0、Notebook Navigator 3.5.3、QuickAdd 2.34.0、Knomo 1.16.0。前四款已通过 Obsidian 设置启用，Knomo 启用和新构建验收另记。既有 Excalidraw 2.26.4 保留。没有替换既有插件配置或用户笔记。
+2026-12-03 从官方 Release 补装到 flyhuang：Dataview manifest 0.5.68（官方 tag 0.5.70 的资源）、Tasks 8.7.0、Notebook Navigator 3.5.3、QuickAdd 2.34.0、Knomo 1.16.0。五款均已通过 Obsidian 设置启用。既有 Excalidraw 2.26.4 保留。没有替换既有插件配置或用户笔记。
 
 已验证资源的 manifest ID、文件大小以及官方提供的 SHA-256。插件清单备份在 `~/.codex/backups/flyhuang-wisp/20261203-232559-before-adapter-plugins/`。QuickAdd 初装无用户流程，需先在 QuickAdd 中创建普通记录/模板流程，再到 Deepdian 审核。
 
@@ -105,3 +105,9 @@ lint、typecheck、248 项 Vitest 测试（48 文件）、4 项发布脚本检�
 - [QuickAdd API](https://quickadd.obsidian.guide/docs/QuickAddAPI/)
 - [Knomo URI 入口](https://github.com/BanyanSo/knomo)
 - [Bases 格式](https://obsidian.md/help/bases/syntax)
+
+### Desktop 实际检查（2026-12-03）
+
+已在 flyhuang 的 Obsidian Desktop 1.15.1 重新加载构建 `0607c78` 及样式修正 `4dd0711`。真实扩展页正确显示六款适配的版本/接口可用状态，新能力仍保留未授权，既有 Excalidraw 授权保留。修复并复查隐藏控件的 CSS 优先级问题，扩展页不再显示技能编辑工具栏。此轮没有代表用户开启新的 Deepdian 能力授权，也没有对真实笔记执行任务变更；各工具执行、冲突和权限撤销由自动化测试覆盖，手机与完整真实跨插件流程仍待用户验收。
+
+本地插件备份：`~/.codex/backups/flyhuang-wisp/20261203-234213-before-adapter-build/`。服务端无需部署，会员、BYOK 和现有会话数据不变。
