@@ -1912,3 +1912,9 @@
 .wisp-skill-field input, .wisp-skill-field textarea { width: 100%; }
 .wisp-skill-field textarea { min-height: 150px; resize: vertical; }
 .wisp-skills-actions label { display: inline-flex; align-items: center; gap: 6px; }
+.wisp-quickadd-flows { margin-top: 14px; border-top: 1px solid var(--background-modifier-border); }
+.wisp-quickadd-flow { padding: 12px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.wisp-quickadd-flow:last-child { border-bottom: 0; }
+@media (pointer: coarse) {
+  .wisp-skills-setting button, .wisp-skill-modal button { min-height: 40px; }
+}

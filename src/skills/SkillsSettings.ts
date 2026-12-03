@@ -126,40 +126,88 @@ export function renderSkillsSettings(
     controls.hidden = section === "capabilities";
     if (section === "capabilities") {
       content.empty();
-      const c = capabilities.status();
-      const card = content.createDiv({ cls: "wisp-skill-card" });
-      card.createEl("strong", { text: c.name });
-      card.createEl("p", { text: c.description });
-      card.createEl("p", {
-        text: `${c.platforms} · ${c.version || "未安装"}`,
-        cls: "wisp-skills-muted",
-      });
-      card.createSpan({ text: c.status, cls: "wisp-skill-status" });
-      const button = card.createEl("button", {
-        text: c.enabled ? "撤销本机授权" : "授权在本机使用",
-        cls: c.enabled ? "" : "mod-cta",
-      });
-      button.disabled = !c.enabled && !["未授权", "可用"].includes(c.status);
-      button.addEventListener("click", () =>
-        action(async () => {
-          if (c.enabled) {
-            capabilities.setEnabled(false);
-            return;
+      for (const c of capabilities.statuses()) {
+        const card = content.createDiv({ cls: "wisp-skill-card" });
+        card.createEl("strong", { text: c.name });
+        card.createEl("p", { text: c.description });
+        card.createEl("p", {
+          text: `${c.platforms} · ${c.version || "未安装"}`,
+          cls: "wisp-skills-muted",
+        });
+        card.createSpan({ text: c.status, cls: "wisp-skill-status" });
+        const button = card.createEl("button", {
+          text: c.enabled ? "撤销本机授权" : "授权在本机使用",
+          cls: c.enabled ? "" : "mod-cta",
+        });
+        button.disabled = !c.enabled && !["未授权", "可用"].includes(c.status);
+        button.addEventListener("click", () =>
+          action(async () => {
+            if (c.enabled) {
+              capabilities.setEnabled(false, c.id);
+              return;
+            }
+            await new SkillActionModal(
+              app,
+              `启用 ${c.name}`,
+              `${c.description}\n\n仅在当前设备授权。具体写入仍遵循任务审批，插件自己的配置和数据处理规则仍然适用。`,
+              async () => {
+                capabilities.setEnabled(true, c.id);
+              },
+            ).wait();
+          }),
+        );
+        if (c.id === "quickadd" && c.status === "可用") {
+          const flows = card.createDiv({ cls: "wisp-quickadd-flows" });
+          const choices = await capabilities.quickadd.choices().catch((e) => {
+            if (version === generation) fail(e);
+            return [];
+          });
+          if (version !== generation) return;
+          if (!choices.length)
+            flows.createEl("p", {
+              text: "尚无流程，请先在 QuickAdd 设置中创建普通 Capture 或 Template，再刷新。",
+              cls: "wisp-skills-muted",
+            });
+          for (const choice of choices) {
+            const row = flows.createDiv({ cls: "wisp-quickadd-flow" });
+            row.createEl("strong", { text: choice.name });
+            row.createEl("p", {
+              text: `${choice.type} · ${choice.target || "未指定目标"}`,
+              cls: "wisp-skills-muted",
+            });
+            row.createEl("p", {
+              text:
+                choice.reason ??
+                (choice.approved
+                  ? "此流程已在本机审核"
+                  : "此流程未审核或配置已变化"),
+            });
+            const review = row.createEl("button", {
+              text: choice.approved ? "撤销流程授权" : "复核并授权此流程",
+            });
+            review.disabled = !!choice.reason;
+            review.addEventListener("click", () =>
+              action(async () => {
+                if (choice.approved) {
+                  capabilities.quickadd.revoke(choice.id);
+                  return;
+                }
+                await new SkillActionModal(
+                  app,
+                  "审核 QuickAdd 流程",
+                  `${choice.name}\n类型：${choice.type}\n目标/模板：${choice.target}\n\n只允许普通文本输入。确认你已检查此流程的 QuickAdd 配置及模板；配置或模板改变后需要重新复核。执行时会检查目标文件是否确实变化，不能将打开输入框当作保存完成。`,
+                  () =>
+                    capabilities.quickadd.approve(choice.id, choice.revision),
+                ).wait();
+              }),
+            );
           }
-          await new SkillActionModal(
-            app,
-            "启用 Excalidraw 能力",
-            "允许 Deepdian 使用已安装的 Excalidraw 创建新绘图。每次写入仍遵循任务审批；不会自动安装插件。",
-            async () => {
-              capabilities.setEnabled(true);
-            },
-          ).wait();
-        }),
-      );
+        }
+      }
       const native = content.createDiv({ cls: "wisp-skill-card" });
       native.createEl("strong", { text: "Obsidian 原生能力" });
       native.createEl("p", {
-        text: "读取、搜索、编辑笔记，创建 Canvas、打开工作区视图。桌面支持分栏打开；手机使用标签页。具体写入仍需审批。",
+        text: "读取、搜索、编辑笔记，创建 Canvas 和 Bases 定义、打开工作区视图。桌面支持分栏打开；手机使用标签页。具体写入仍需审批。",
       });
       const boundary = content.createEl("p", {
         text: "仅接入已适配的插件。安装任意插件不会自动开放它的全部 API；本次不支持进程、CLI 或 MCP。",

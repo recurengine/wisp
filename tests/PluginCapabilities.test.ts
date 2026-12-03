@@ -131,3 +131,29 @@ it("separates desktop split support and creates portable Canvas files without ov
     false,
   );
 });
+it("passes an explicit root folder instead of the plugin default when root is requested", async () => {
+  const { capabilities, ea } = fixture();
+  capabilities.setEnabled(true);
+  await capabilities
+    .tools()[0]
+    .execute({ path: "Root.excalidraw.md", nodes: [{ id: "a", text: "A" }] });
+  expect(ea.create).toHaveBeenCalledWith(
+    expect.objectContaining({ foldername: "/" }),
+  );
+});
+it("creates labeled edges through the public Excalidraw API", async () => {
+  const { capabilities, ea } = fixture();
+  capabilities.setEnabled(true);
+  ea.connectObjects.mockReturnValue("arrow");
+  ea.addLabelToLine = vi.fn();
+  const result = await capabilities.tools()[0].execute({
+    path: "Labels.excalidraw.md",
+    nodes: [
+      { id: "a", text: "A" },
+      { id: "b", text: "B" },
+    ],
+    edges: [{ from: "a", to: "b", label: "依赖" }],
+  });
+  expect(result.ok).toBe(true);
+  expect(ea.addLabelToLine).toHaveBeenCalledWith("arrow", "依赖");
+});

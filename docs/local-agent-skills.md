@@ -71,3 +71,37 @@ platforms: [desktop, mobile]
 - 会员与 BYOK 两种模式验证原有对话、托管技能、写入审批与中断恢复；不改变原会话文件。
 
 最终自动化验证：`npm run lint`、`npm run typecheck`、`npm test`（44 个测试文件 / 231 项测试及 4 项发布脚本检查）、`npm run build`、`npm run check:release` 全部通过。OpenSpec `validate --all --strict` 36 项通过。
+
+## 本轮适配扩展
+
+Copilot 参考核对了官方文档及本机 4.1.0 安装包：第三方专用能力主要是 Excalidraw 读/画/改/选中图形和 Dataview 查询上下文；Markdown、Canvas、Bases 属于原生文件技能。Deepdian 自行实现对应能力，不复制 Copilot 代码，不引入其 CLI、MCP、外部连接器或桌面进程。
+
+| 适配 | 本轮支持 | 明确边界 |
+| --- | --- | --- |
+| Dataview | 目录/标签/属性结构化查询，读取已有笔记中的 DQL 查询结果 | 不运行 DataviewJS；结构化查询扫描最多 5000 项、返回最多 50 项；DQL 最多 3 块、每块最多 50 行 |
+| Tasks | 今日/逾期/日期/目录/标签查询，按 Tasks 规则推进状态 | 需要 8.7.x–8.x 的 queryTasks API；零起始行号与原任务行条件保存；保留重复任务生成行；不是系统提醒 |
+| Notebook Navigator | 当前选择，定位文件/文件夹/标签，置顶/取消置顶 | 需要公开 API 2.x、索引就绪及成功返回；失败不能报告已定位 |
+| QuickAdd | 普通 Capture/Template 流程发现、逐流程审核、普通文本变量、目标文件验证 | Macro/Multi 本身不执行；不支持脚本/Templater/动态代码；模板流程应配置为新建递增。配置/模板摘要变化后重新审核。未确认实际文件变化视为结果不确定，阻止自动重放 |
+| Excalidraw | 创建节点及带文字连线；读取场景或选中元素；导出新 PNG；修改颜色/背景及能放入原文本框的文本 | 修改要求绘图已打开及文件/实时场景版本一致；不会执行脚本。超出文本框的新标签需手动扩框或缩短。根目录请求显式传入 `/`，不再落入默认绘图目录 |
+| Knomo | 通过公开 URI 请求打开界面、新 Memo 编辑器或回顾 | 仅返回 requested，不确认界面激活，不自动保存 Memo；不能绕过 Knomo 同时维护日记/月度文件 |
+| 原生文件 | 新增 Obsidian Markdown、Canvas、Bases、结构化查询、任务复盘、QuickAdd 内置技能 | Bases 创建定义和修改首个表格列/名称；修改保留其他配置，要求精确原文；定义不是实时查询结果 |
+
+各适配在「设置 → 技能 → 扩展能力」分别授权。本机授权、逐流程授权和技能启用是不同层次；新设备需分别确认。第三方插件不是安全沙箱，其自身已有的事件处理与配置仍然适用。
+
+### 安装记录
+
+2026-12-03 从官方 Release 补装到 flyhuang：Dataview manifest 0.5.68（官方 tag 0.5.70 的资源）、Tasks 8.7.0、Notebook Navigator 3.5.3、QuickAdd 2.34.0、Knomo 1.16.0。前四款已通过 Obsidian 设置启用，Knomo 启用和新构建验收另记。既有 Excalidraw 2.26.4 保留。没有替换既有插件配置或用户笔记。
+
+已验证资源的 manifest ID、文件大小以及官方提供的 SHA-256。插件清单备份在 `~/.codex/backups/flyhuang-wisp/20261203-232559-before-adapter-plugins/`。QuickAdd 初装无用户流程，需先在 QuickAdd 中创建普通记录/模板流程，再到 Deepdian 审核。
+
+### 验证结果与参考
+
+lint、typecheck、248 项 Vitest 测试（48 文件）、4 项发布脚本检查、生产构建和发布内容检查通过。新增真实 LiteAgentRuntime 回归：审批期间撤销 Tasks 授权，不产生写入。其他测试覆盖重复任务/行冲突、DataviewJS 跳过、导航失败、QuickAdd 配置变化/未确认写入、绘图版本冲突、连线标签和根目录路径、Bases 保留配置与条件更新。手机真机仍待验收。
+
+- [Copilot 能力说明](https://docs.obsidiancopilot.com/agent-mode-and-tools/)
+- [Dataview 插件 API](https://github.com/blacksmithgu/obsidian-dataview/blob/master/src/api/plugin-api.ts)
+- [Tasks 公开接口](https://github.com/obsidian-tasks-group/obsidian-tasks/blob/main/src/Api/TasksApiV1.ts)
+- [Notebook Navigator 公开接口](https://github.com/johansan/notebook-navigator/blob/main/docs/api-reference.md)
+- [QuickAdd API](https://quickadd.obsidian.guide/docs/QuickAddAPI/)
+- [Knomo URI 入口](https://github.com/BanyanSo/knomo)
+- [Bases 格式](https://obsidian.md/help/bases/syntax)

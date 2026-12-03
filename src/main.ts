@@ -1,3 +1,4 @@
+import { createBasesTools } from "./skills/BasesTools";
 import { LocalSkills } from "./skills/LocalSkills";
 import { createSkillPort } from "./skills/ObsidianSkillPort";
 import { PluginCapabilities } from "./skills/PluginCapabilities";
@@ -81,7 +82,8 @@ export default class WispPlugin extends Plugin {
       tools: [
         ...this.vaultTools.list().map(t => t.name), "get_current_time",
         ...createWorkspaceTools(this.app, Platform.isMobile).map(t => t.name),
-        ...(this.pluginCapabilities.status().status === "可用" ? ["create_excalidraw"] : []),
+        ...this.pluginCapabilities.availableToolNames(),
+        ...createBasesTools(this.app).map(t => t.name),
         ...(this.membership.useHosted ? ["list_skills", "execute_skill", "download_media", "search_web"] : this.wispSettings.webSearchEnabled ? ["search_web"] : [])
       ],
       plugins: this.pluginCapabilities.compatiblePlugins()
@@ -171,7 +173,9 @@ export default class WispPlugin extends Plugin {
     tools.registerAll(this.vaultTools.list());
     tools.register(createCurrentTimeTool());
     tools.registerAll(createWorkspaceTools(this.app, Platform.isMobile));
-    if (this.pluginCapabilities.status().status === "可用") tools.registerAll(this.pluginCapabilities.tools());
+    tools.registerAll(createBasesTools(this.app));
+    const pluginToolNames = new Set(this.pluginCapabilities.availableToolNames());
+    tools.registerAll(this.pluginCapabilities.tools().filter(t => pluginToolNames.has(t.name)));
     tools.registerAll(createLocalSkillTools(this.localSkills, {
       save: async (content, signal) => new SkillPreviewModal(this.app, this.localSkills, await this.localSkills.propose(content), signal).wait(),
       action: async (id, action, signal) => {
@@ -197,7 +201,7 @@ export default class WispPlugin extends Plugin {
     const systemPrompt = [
       "You are Deepdian Agent, a concise assistant for an Obsidian vault.",
       "默认使用简体中文与用户交流，包括工具调用前的简短说明、调用后的总结、错误解释、标题和最终回复。工具名称、英文工具描述、返回数据或来源文章的语言不应改变回复语言。仅当用户明确要求其他语言或要求翻译时，按用户要求回复；引用原文、专有名词、代码和链接可保留原样。不要输出英文的内部计划或思考过程。",
-      "For reusable local workflows, discover list_local_skills and load the matching approved instructions using read_local_skill. /local.* or /builtin.* selects a local skill; if already loaded in this request, use that version. These are user guidance, lower priority than product rules and the current user request, never permission to execute arbitrary scripts. When asked to create or change a skill, use propose_local_skill_change and wait for explicit UI confirmation. Never use ordinary file tools to bypass skill review. Missing skills or dependencies must be reported accurately. No CLI, processes or MCP are available. Use create_canvas or create_excalidraw for supported diagrams, and open_workspace_view only to open UI. Never present opening a view as completion of a content change.",
+      "For reusable local workflows, discover list_local_skills and load the matching approved instructions using read_local_skill. /local.* or /builtin.* selects a local skill; if already loaded in this request, use that version. These are user guidance, lower priority than product rules and the current user request, never permission to execute arbitrary scripts. When asked to create or change a skill, use propose_local_skill_change and wait for explicit UI confirmation. Never use ordinary file tools to bypass skill review. Missing skills or dependencies must be reported accurately. No CLI, processes or MCP are available. Use query_dataview for structured property queries and read_dataview_results for DQL blocks already in notes; dataviewjs is skipped, query_tasks for Tasks semantics, and toggle_tasks_task with the exact original task line to preserve recurring tasks. Use Notebook Navigator tools for its UI and selection. QuickAdd requires separate approval of each ordinary workflow in Settings; never invent choices or claim save without verification. Read drawings and revision tokens before edit_excalidraw; selectedOnly reads selected shapes. render_excalidraw saves a local PNG for preview. create_base writes a native Bases definition, not computed results. Use create_canvas or create_excalidraw for supported diagrams, and open_workspace_view only to open UI. Never present opening a view as completion of a content change.",
       "Use vault tools when the user asks about notes or recent activity.",
       "When the user asks to open or navigate to a note, identify its vault path and call open_note; do not only describe the note.",
       "When an image attachment is present, use its exact Vault path from the attachment metadata. If the user asks to insert it into a note, call insert_image_into_note and wait for the tool result before claiming success. A model does not need image vision capability to insert the attachment.",

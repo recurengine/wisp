@@ -305,6 +305,7 @@ export class SkillActionModal extends Modal {
     });
   }
   onOpen(): void {
+    this.contentEl.addClass("wisp-skill-modal");
     this.setTitle(this.title);
     this.contentEl.createEl("p", { text: this.description });
     const error = this.contentEl.createEl("p", {

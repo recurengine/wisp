@@ -1,3 +1,6 @@
+import { ExtensionAdapters, type ExtensionId } from "./ExtensionAdapters";
+import { QuickAddAdapter } from "./QuickAddAdapter";
+import { createDrawingTools, type DrawingFactory } from "./DrawingTools";
 import { type App, Platform } from "obsidian";
 import type { LiteAgentToolDefinition } from "../core/LiteAgentTypes";
 import { message } from "./LocalSkills";
@@ -9,6 +12,7 @@ interface PluginManager {
   manifests?: Record<string, { version?: string }>;
 }
 interface EA {
+  addLabelToLine?(id: string, label: string): string;
   addText(
     x: number,
     y: number,
@@ -39,17 +43,26 @@ export interface CapabilityStatus {
   platforms: string;
 }
 export class PluginCapabilities {
+  readonly extensions: ExtensionAdapters;
+  readonly quickadd: QuickAddAdapter;
   constructor(
     private readonly app: App,
     private readonly mobile = Platform.isMobile,
-  ) {}
+  ) {
+    this.extensions = new ExtensionAdapters(app, mobile);
+    this.quickadd = new QuickAddAdapter(this.extensions);
+  }
   // Obsidian does not publish the plugin-manager type. Keep host compatibility access here only.
   private manager(): PluginManager | undefined {
     return (this.app as unknown as { plugins?: PluginManager }).plugins;
   }
-  private eaFactory(): { getAPI: () => EA } | undefined {
+  private eaFactory():
+    | { getAPI: (view?: import("obsidian").View) => EA }
+    | undefined {
     return (
-      globalThis as unknown as { ExcalidrawAutomate?: { getAPI: () => EA } }
+      globalThis as unknown as {
+        ExcalidrawAutomate?: { getAPI: (view?: import("obsidian").View) => EA };
+      }
     ).ExcalidrawAutomate;
   }
   private enabled(): boolean {
@@ -57,7 +70,11 @@ export class PluginCapabilities {
       this.app.loadLocalStorage("deepdian.capability.excalidraw.v1") === true
     );
   }
-  setEnabled(enabled: boolean): void {
+  setEnabled(enabled: boolean, id = "excalidraw"): void {
+    if (id !== "excalidraw") {
+      this.extensions.setEnabled(id as ExtensionId, enabled);
+      return;
+    }
     this.app.saveLocalStorage("deepdian.capability.excalidraw.v1", enabled);
   }
   status(): CapabilityStatus {
@@ -81,7 +98,7 @@ export class PluginCapabilities {
       id: "excalidraw",
       name: "Excalidraw 绘图",
       description:
-        "根据文字节点和连线创建新的绘图文件；不覆盖已有绘图，不向外部发送内容。",
+        "创建和读取绘图、读取选中图形、导出 PNG，按版本校验修改颜色和文本；不向外部发送内容。",
       status,
       enabled,
       version,
@@ -89,11 +106,40 @@ export class PluginCapabilities {
     };
   }
   compatiblePlugins(): string[] {
-    return this.status().status === "可用"
-      ? ["obsidian-excalidraw-plugin"]
-      : [];
+    return [
+      ...(this.status().status === "可用"
+        ? ["obsidian-excalidraw-plugin"]
+        : []),
+      ...this.extensions.compatiblePlugins(),
+    ];
+  }
+  statuses(): CapabilityStatus[] {
+    return [this.status(), ...this.extensions.statuses()];
+  }
+  availableToolNames(): string[] {
+    return [
+      ...(this.status().status === "可用"
+        ? [
+            "create_excalidraw",
+            "read_excalidraw",
+            "edit_excalidraw",
+            "render_excalidraw",
+          ]
+        : []),
+      ...this.extensions.availableToolNames(),
+    ];
   }
   tools(): LiteAgentToolDefinition[] {
+    const extended = [
+      ...this.extensions.tools(),
+      ...this.quickadd.tools(),
+      ...createDrawingTools(
+        this.app,
+        ((view?: import("obsidian").View) =>
+          this.eaFactory()!.getAPI(view)) as unknown as DrawingFactory,
+        () => this.status().status === "可用",
+      ),
+    ];
     return [
       {
         name: "create_excalidraw",
@@ -128,6 +174,10 @@ export class PluginCapabilities {
                 properties: {
                   from: { type: "string" },
                   to: { type: "string" },
+                  label: {
+                    type: "string",
+                    description: "Optional short relationship label",
+                  },
                 },
                 required: ["from", "to"],
               },
@@ -194,7 +244,9 @@ export class PluginCapabilities {
               typeof edge.from !== "string" ||
               typeof edge.to !== "string" ||
               !seen.has(edge.from) ||
-              !seen.has(edge.to)
+              !seen.has(edge.to) ||
+              (edge.label !== undefined &&
+                (typeof edge.label !== "string" || edge.label.length > 200))
             )
               return { ok: false, error: "连线必须引用已有节点" };
           }
@@ -226,20 +278,24 @@ export class PluginCapabilities {
             });
             for (const v of edges) {
               const e = record(v);
-              ea.connectObjects(
+              if (e.label && typeof ea.addLabelToLine !== "function")
+                return { ok: false, error: "此版本不支持连线标签" };
+              const arrow = ea.connectObjects(
                 ids.get(e.from as string)!,
                 null,
                 ids.get(e.to as string)!,
                 null,
                 { endArrowHead: "arrow" },
               );
+              if (typeof e.label === "string" && e.label)
+                ea.addLabelToLine!(arrow, e.label);
             }
             signal?.throwIfAborted();
             if (this.status().status !== "可用")
               return { ok: false, error: "插件已停用或授权已撤销" };
             const created = await ea.create({
               filename,
-              foldername: folder,
+              foldername: folder || "/",
               silent: true,
             });
             const file =
@@ -267,6 +323,7 @@ export class PluginCapabilities {
           }
         },
       },
+      ...extended,
     ];
   }
 }

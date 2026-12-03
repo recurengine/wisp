@@ -105,7 +105,7 @@ it("shows independent skill sections, read-only builtin copies, and dependency r
   expect(root.textContent).toContain("还没有自定义技能");
   click("内置技能");
   await tick();
-  expect(root.querySelectorAll(".wisp-skill-card")).toHaveLength(2);
+  expect(root.querySelectorAll(".wisp-skill-card")).toHaveLength(8);
   expect(root.textContent).toContain("复制并编辑");
   click("扩展能力");
   await tick();
