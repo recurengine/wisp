@@ -4,10 +4,13 @@ import type { LiteAgentImageAttachment, LiteAgentMessage } from "../core/LiteAge
 import { patchPluginData } from "../storage/PluginData";
 import { safeVaultPath } from "../tools/VaultPath";
 
+const LEGACY_RESUME_PROMPT = "Continue the interrupted task using the recorded tool results. Do not repeat successful writes. Read current notes again before further edits.";
+
 const DEFAULT_TITLE = "New chat";
 
 export interface WispSession {
   readonly id: string;
+  readonly ownerDevice?: string;
   title: string;
   readonly createdAt: number;
   updatedAt: number;
@@ -15,7 +18,14 @@ export interface WispSession {
   runs: AgentRun[];
 }
 
+export interface SessionPersistence {
+ readonly deviceId: string;
+ load(): Promise<{sessions: unknown[]; activeSessionId: string; migrated: boolean; needsUpgrade?: boolean}>;
+ save(sessions: readonly WispSession[], active: string): Promise<void>;
+}
+
 interface PersistedSession {
+ readonly ownerDevice?: unknown;
   readonly id?: unknown;
   readonly title?: unknown;
   readonly createdAt?: unknown;
@@ -28,11 +38,27 @@ export class SessionStore {
   private sessions: WispSession[] = [];
   private activeSessionId = "";
 
-  constructor(private readonly plugin: Plugin, private readonly now: () => number = () => Date.now()) {}
+  constructor(private readonly plugin: Plugin, private readonly now: () => number = () => Date.now(), private readonly persistence?: SessionPersistence) {}
 
   async load(): Promise<void> {
     const data: unknown = await this.plugin.loadData();
-    const persisted = isRecord(data) ? data : {};
+    let persisted: Record<string, unknown> = isRecord(data) ? data : {};
+    let migrating = false;
+    let needsUpgrade = false;
+    if (this.persistence) {
+      const files = await this.persistence.load();
+      migrating = !files.migrated;
+      needsUpgrade = files.needsUpgrade === true;
+      const legacy = migrating && Array.isArray(persisted.sessions) ? await Promise.all(persisted.sessions.map(async value => {
+        const session = readSession(value);
+        if (!session) return null;
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(session.id));
+        const id = `${this.persistence!.deviceId}-legacy-${Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join("")}`;
+        return { ...session, id, ownerDevice: this.persistence!.deviceId };
+      })).then(values => values.filter(Boolean)) : [];
+      const existingIds = new Set(files.sessions.filter(isRecord).map(value => String(value.id)));
+      persisted = { sessions: [...files.sessions, ...legacy.filter(value => value && !existingIds.has(value.id))], activeSessionId: files.activeSessionId };
+    }
     const sessions = Array.isArray(persisted.sessions)
       ? persisted.sessions.map((value) => readSession(value)).filter((value): value is WispSession => value !== null)
       : [];
@@ -40,8 +66,35 @@ export class SessionStore {
     const requestedActiveId = typeof persisted.activeSessionId === "string" ? persisted.activeSessionId : "";
     this.activeSessionId = this.sessions.some((session) => session.id === requestedActiveId)
       ? requestedActiveId
-      : this.sessions[0].id;
-    if (sessions.length === 0) await this.persist();
+      : (this.sessions.find(session => !this.isReadOnly(session.id)) ?? this.sessions[0]).id;
+    if (this.persistence && !this.sessions.some(session => session.ownerDevice === this.persistence!.deviceId)) {
+      const local = this.createSession(); this.sessions.unshift(local); this.activeSessionId = local.id;
+    }
+    if (sessions.length === 0 || migrating || needsUpgrade) await this.persist();
+  }
+
+  async refreshDeviceLocation(): Promise<void> { await this.persist(); }
+
+  async refreshOtherDevices(): Promise<boolean> {
+    if (!this.persistence) return false;
+    const files = await this.persistence.load();
+    const foreign = files.sessions.map(readSession).filter((session): session is WispSession => session !== null && session.ownerDevice !== this.persistence!.deviceId);
+    const previous = this.sessions.filter(session => this.isReadOnly(session.id));
+    if (JSON.stringify(previous) === JSON.stringify(foreign)) return false;
+    this.sessions = [...this.sessions.filter(session => !this.isReadOnly(session.id)), ...foreign];
+    if (!this.sessions.some(session => session.id === this.activeSessionId)) this.activeSessionId = this.sessions[0].id;
+    return true;
+  }
+
+  isReadOnly(id: string): boolean {
+    return Boolean(this.persistence && this.sessions.find(session => session.id === id)?.ownerDevice !== this.persistence.deviceId);
+  }
+
+  async forkActive(): Promise<WispSession> {
+    const source = this.active();
+    const session = { ...this.createSession(), title: source.title, history: this.conversationHistory(source.id) };
+    this.sessions.unshift(session); this.activeSessionId = session.id;
+    await this.persist(); return session;
   }
 
   list(): WispSession[] {
@@ -62,6 +115,7 @@ export class SessionStore {
   }
 
   async delete(id: string): Promise<boolean> {
+    if (this.isReadOnly(id)) return false;
     if (this.sessions.length <= 1) return false;
     const index = this.sessions.findIndex((session) => session.id === id);
     if (index < 0) return false;
@@ -77,6 +131,7 @@ export class SessionStore {
   }
 
   async reorder(id: string, targetIndex: number): Promise<boolean> {
+    if (this.isReadOnly(id)) return false;
     const currentIndex = this.sessions.findIndex((session) => session.id === id);
     if (currentIndex < 0 || this.sessions.length <= 1) return false;
     const boundedIndex = Math.min(Math.max(Math.floor(targetIndex), 0), this.sessions.length - 1);
@@ -97,7 +152,7 @@ export class SessionStore {
 
   async updateHistory(id: string, history: readonly LiteAgentMessage[]): Promise<void> {
     const session = this.sessions.find((candidate) => candidate.id === id);
-    if (!session) return;
+    if (!session || this.isReadOnly(id)) return;
     session.history = sanitizeHistory(history);
     session.updatedAt = this.now();
     if (session.title === DEFAULT_TITLE) {
@@ -119,7 +174,7 @@ export class SessionStore {
 
   async saveRun(id: string, run: AgentRun): Promise<void> {
     const session = this.sessions.find((candidate) => candidate.id === id);
-    if (!session) throw new Error("Session no longer exists");
+    if (!session || this.isReadOnly(id)) throw new Error("Conversation is read-only or no longer exists");
     const previous = structuredClone(session);
     const snapshot = structuredClone(run);
     const index = session.runs.findIndex((candidate) => candidate.id === run.id);
@@ -134,17 +189,20 @@ export class SessionStore {
 
   async clearHistory(id: string): Promise<boolean> {
     const session = this.sessions.find((candidate) => candidate.id === id);
-    if (!session) return false;
-    session.history = [];
-    session.runs = [];
-    session.updatedAt = this.now();
-    await this.persist();
+    if (!session || this.isReadOnly(id)) return false;
+    const index = this.sessions.indexOf(session);
+    const replacement = this.createSession();
+    this.sessions[index] = replacement;
+    if (this.activeSessionId === id) this.activeSessionId = replacement.id;
+    try { await this.persist(); }
+    catch (error) { this.sessions[index] = session; if (this.activeSessionId === replacement.id) this.activeSessionId = id; throw error; }
+
     return true;
   }
 
   async rename(id: string, title: string): Promise<void> {
     const session = this.sessions.find((candidate) => candidate.id === id);
-    if (!session) return;
+    if (!session || this.isReadOnly(id)) return;
     session.title = toTitle(title);
     session.updatedAt = this.now();
     await this.persist();
@@ -153,7 +211,8 @@ export class SessionStore {
   private createSession(): WispSession {
     const timestamp = this.now();
     return {
-      id: `${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
+      id: crypto.randomUUID(),
+      ...(this.persistence ? { ownerDevice: this.persistence.deviceId } : {}),
       title: DEFAULT_TITLE,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -163,6 +222,7 @@ export class SessionStore {
   }
 
   private async persist(): Promise<void> {
+    if (this.persistence) { await this.persistence.save(this.sessions, this.activeSessionId); return; }
     await patchPluginData(this.plugin, {
       sessions: this.sessions,
       activeSessionId: this.activeSessionId
@@ -178,12 +238,15 @@ function readSession(value: unknown): WispSession | null {
   const updatedAt = typeof persisted.updatedAt === "number" ? persisted.updatedAt : createdAt;
   const runs = Array.isArray(persisted.runs) ? persisted.runs.filter(isAgentRun).map((value) => {
     const run = structuredClone(value);
+    run.messages = run.messages.map(message => message.role === "user" && message.content === LEGACY_RESUME_PROMPT
+      ? { ...message, role: "system" as const } : message);
     if (run.status === "running") run.status = "stopped";
     closePendingCalls(run);
     return run;
   }) : [];
   return {
     id: persisted.id,
+    ...(typeof persisted.ownerDevice === "string" ? { ownerDevice: persisted.ownerDevice } : {}),
     title: typeof persisted.title === "string" && persisted.title.trim() ? persisted.title.trim() : DEFAULT_TITLE,
     createdAt,
     updatedAt,
@@ -194,6 +257,7 @@ function readSession(value: unknown): WispSession | null {
 
 function sanitizeHistory(history: readonly LiteAgentMessage[] | readonly unknown[]): LiteAgentMessage[] {
   return history.flatMap((value): LiteAgentMessage[] => {
+    if (isRecord(value) && value.role === "user" && value.content === LEGACY_RESUME_PROMPT) return [];
     if (!isRecord(value) || !["user", "assistant", "tool"].includes(String(value.role)) || typeof value.content !== "string") return [];
     if (value.role === "tool") {
       if (typeof value.toolCallId !== "string" || typeof value.name !== "string") return [];
@@ -204,6 +268,7 @@ function sanitizeHistory(history: readonly LiteAgentMessage[] | readonly unknown
     return [{
       role: value.role as "user" | "assistant",
       content: value.content,
+      ...(typeof value.timestamp === "number" && Number.isFinite(value.timestamp) && value.timestamp > 0 ? { timestamp:value.timestamp } : {}),
       ...(toolCalls.length > 0 ? { toolCalls } : {}),
       ...(attachments.length > 0 ? { attachments } : {})
     }];
@@ -234,7 +299,7 @@ function isAgentRun(value: unknown): value is AgentRun {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.input !== "string") return false;
   if (!["running", "completed", "failed", "stopped"].includes(String(value.status))) return false;
   if (!Array.isArray(value.messages) || !Array.isArray(value.operations)) return false;
-  return value.messages.every((message) => isRecord(message) && typeof message.content === "string" && ["user", "assistant", "tool"].includes(String(message.role)))
+  return value.messages.every((message) => isRecord(message) && typeof message.content === "string" && ["user", "assistant", "tool", "system"].includes(String(message.role)))
     && value.operations.every((operation) => isRecord(operation) && isRecord(operation.call)
       && typeof operation.call.id === "string" && typeof operation.call.name === "string"
       && typeof operation.mutates === "boolean" && ["planned", "running", "succeeded", "failed", "denied", "skipped"].includes(String(operation.status)));

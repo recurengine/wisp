@@ -201,3 +201,15 @@ it("reads and validates current media limits from authenticated capabilities",as
  expect(await f.client.mediaDownloadLimits()).toEqual({mobile_mib:100,desktop_mib:300});
  for(const mobile of [0,1025,"200",null]){value={media_download:{mobile_mib:mobile,desktop_mib:500}};await expect(f.client.mediaDownloadLimits()).rejects.toThrow("无法读取下载大小设置");}
 });
+
+it("recovers a lost refresh response without clearing login", async () => {
+ let calls=0;
+ const f=fixture(async (url) => {
+  if(url.endsWith("/Login")) return response({...pair,accessExpiresAtMs:"1"});
+  if(url.endsWith("/RefreshToken")) { if(++calls===1) throw new Error("response lost"); return response({...pair,accessToken:"recovered"}); }
+  return response({active:true});
+ });
+ await f.client.login("test@example.com","123456");
+ await f.client.entitlement();
+ expect(calls).toBe(2); expect(f.client.signedIn).toBe(true);
+});

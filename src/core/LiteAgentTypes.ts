@@ -10,6 +10,7 @@ export interface LiteAgentToolCall {
 export interface LiteAgentMessage {
   readonly role: LiteAgentRole;
   readonly content: string;
+  readonly timestamp?: number;
   readonly attachments?: readonly LiteAgentImageAttachment[];
   readonly toolCalls?: readonly LiteAgentToolCall[];
   readonly toolCallId?: string;

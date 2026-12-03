@@ -41,13 +41,13 @@ export class LiteAgentRuntime {
     }
     const run: AgentRun = options.resume ? structuredClone(options.resume) : {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, input, status: "running",
-      messages: [...(options.history ?? []), { role: "user", content: input,
+      messages: [...(options.history ?? []), { role: "user", content: input, timestamp: Date.now(),
         ...((options.attachments?.length ?? 0) > 0 ? { attachments: options.attachments } : {}) }],
       operations: []
     };
     if (options.resume) {
       closePendingCalls(run);
-      run.messages.push({ role: "user", content: "Continue the interrupted task using the recorded tool results. Do not repeat successful writes. Read current notes again before further edits." });
+      run.messages.push({ role: "system", content: "Continue the interrupted task using the recorded tool results. Do not repeat successful writes. Read current notes again before further edits." });
     }
     const completedWrites = options.resume?.operations.filter((operation) => operation.mutates && operation.status === "succeeded") ?? [];
     run.status = "running";
@@ -99,13 +99,13 @@ export class LiteAgentRuntime {
         }
 
         if (toolCalls.length === 0) {
-          messages.push({ role: "assistant", content: assistantText.join("") });
+          messages.push({ role: "assistant", timestamp: Date.now(), content: assistantText.join("") });
           run.status = "completed";
           yield { type: "done" };
           return;
         }
 
-        messages.push({ role: "assistant", content: assistantText.join(""), toolCalls });
+        messages.push({ role: "assistant", timestamp: Date.now(), content: assistantText.join(""), toolCalls });
         const operations = toolCalls.map((call) => ({ call, mutates: this.tools.get(call.name)?.mutates ?? false, status: "planned" as const }));
         run.operations.push(...operations);
         await checkpoint();

@@ -271,12 +271,13 @@ export class WispView extends ItemView {
         }
       });
       tab.tabIndex = session.id === active.id ? 0 : -1;
-      tab.createSpan({ cls: "wisp-chat-session-tab-title", text: session.title });
+      tab.createSpan({ cls: "wisp-chat-session-tab-title", text: session.title + (this.deps.sessionStore.isReadOnly(session.id) ? this.t("view.otherDevice") : "") });
       const closeButton = tab.createEl("button", {
         cls: "wisp-chat-session-tab-close",
         text: "×",
         attr: { type: "button", "aria-label": this.t("view.closeSession"), title: this.t("view.closeSession") }
       });
+      closeButton.disabled = this.deps.sessionStore.isReadOnly(session.id);
       this.registerDomEvent(closeButton, "click", (event) => {
         event.stopPropagation();
         void this.deleteSession(session.id);
@@ -374,6 +375,11 @@ export class WispView extends ItemView {
     this.dragPointerId = undefined;
   }
 
+  refreshExternalSessions(): void {
+    this.refreshSessionSelector();
+    if (!this.activeController) this.renderActiveSession();
+  }
+
   private renderActiveSession(): void {
     if (!this.transcriptEl) return;
     this.followTranscript = true;
@@ -420,7 +426,7 @@ export class WispView extends ItemView {
         details.createEl("p", { text: this.t(uncertain ? "view.uncertainWrite" : "view.interruptedRun") });
         if (run === runs.at(-1) && !uncertain) {
           const resumeButton = details.createEl("button", { text: this.t("view.resumeRun") });
-          resumeButton.disabled = Boolean(this.activeController);
+          resumeButton.disabled = Boolean(this.activeController) || this.deps.sessionStore.isReadOnly(this.deps.sessionStore.active().id);
           this.registerDomEvent(resumeButton, "click", () => { void this.submit(run); });
         }
       }
@@ -475,15 +481,17 @@ export class WispView extends ItemView {
     const menu = new Menu()
       .addItem((item) => item
         .setTitle(this.t("view.renameSession"))
+        .setDisabled(this.deps.sessionStore.isReadOnly(session.id))
         .setIcon("pencil")
         .onClick(() => void this.renameSession(session.id)))
       .addItem((item) => item
         .setTitle(this.t("view.clearHistory"))
         .setIcon("eraser")
-        .setDisabled(!this.hasClearableHistory(session.id))
+        .setDisabled(this.deps.sessionStore.isReadOnly(session.id) || !this.hasClearableHistory(session.id))
         .onClick(() => void this.clearSessionHistory(session.id)))
       .addItem((item) => item
         .setTitle(this.t("view.deleteSession"))
+        .setDisabled(this.deps.sessionStore.isReadOnly(session.id))
         .setIcon("trash-2")
         .setWarning(true)
         .onClick(() => void this.deleteSession(session.id)));
@@ -521,8 +529,9 @@ export class WispView extends ItemView {
       return;
     }
     if (!(await new SessionClearHistoryModal(this.app, session.title, this.deps.i18n).openAndWait())) return;
+    const wasActive = id === this.deps.sessionStore.active().id;
     if (!(await this.deps.sessionStore.clearHistory(id))) return;
-    if (id === this.deps.sessionStore.active().id) this.renderActiveSession();
+    if (wasActive) this.renderActiveSession();
     this.refreshSessionSelector();
     this.inputEl?.focus();
     new Notice(this.t("view.historyCleared"));
@@ -587,6 +596,12 @@ export class WispView extends ItemView {
       return;
     }
 
+    if (this.deps.sessionStore.isReadOnly(this.deps.sessionStore.active().id)) {
+      if (resume) return;
+      await this.deps.sessionStore.forkActive();
+      this.refreshSessionSelector(); this.renderActiveSession();
+      new Notice(this.t("view.copiedFromDevice"));
+    }
     const input = typedInput || this.t("view.imageOnlyPrompt");
     let attachments: LiteAgentImageAttachment[] = [];
     if (!resume && this.pendingImages.length > 0) {

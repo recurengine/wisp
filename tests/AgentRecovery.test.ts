@@ -39,6 +39,9 @@ it("persists successful writes before a network failure and resumes without repl
   expect(writes).toBe(1);
   expect(restored.active().runs).toHaveLength(1);
   expect(restored.active().runs[0].status).toBe("completed");
+  const reloaded = new SessionStore(plugin as never);
+  await reloaded.load();
+  expect(reloaded.conversationHistory(id).some(message => message.content.includes("Continue the interrupted task"))).toBe(false);
 });
 
 it("does not repeat a successful append even if the model requests it again during recovery", async () => {

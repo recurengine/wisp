@@ -17,6 +17,7 @@ import { ToolApprovalModal, type ToolApprovalDecision } from "./views/ToolApprov
 import { VIEW_TYPE_WISP, WispView } from "./views/WispView";
 import { createTranscriptionProvider } from "./voice/VoiceProviderRegistry";
 import type { TranscriptionProvider } from "./voice/VoiceTypes";
+import { DeviceSessionFiles } from "./sessions/DeviceSessionFiles";
 import { SessionStore } from "./sessions/SessionStore";
 import { createWebSearchProvider } from "./websearch/WebSearchProviderRegistry";
 import { createWebSearchTool } from "./websearch/WebSearchTool";
@@ -41,8 +42,30 @@ export default class WispPlugin extends Plugin {
     this.membership = new MembershipClient({ secrets: this.app.secretStorage, request: requestHttp, hostedRequest: requestHosted, uuid: () => crypto.randomUUID(), now: () => Date.now() });
     const membershipTarget = BUILD_CONFIG;
     if (this.membership.config.api !== membershipTarget.api || this.membership.config.website !== membershipTarget.website) this.membership.configure(membershipTarget);
-    this.sessionStore = new SessionStore(this);
+    const deviceFiles = new DeviceSessionFiles(this.app, () => ({
+      deviceType: Platform.isIosApp ? (Platform.isTablet ? "iPad" : "iPhone") : Platform.isAndroidApp ? (Platform.isTablet ? "Android平板" : "Android手机") : Platform.isMacOS ? "macOS" : Platform.isWin ? "Windows" : "电脑",
+      account: this.membership.email || "未登录-BYOK"
+    }));
+    this.sessionStore = new SessionStore(this, () => Date.now(), deviceFiles);
     await this.sessionStore.load();
+    let deviceDirectory=deviceFiles.directory;
+    this.register(this.membership.subscribe(() => {
+      if (deviceDirectory===deviceFiles.directory) return;
+      deviceDirectory=deviceFiles.directory;
+      void this.sessionStore.refreshDeviceLocation().catch(()=>{ /* Keep the original files if relocation fails. */ });
+    }));
+    let refreshingSessions = false;
+    this.registerInterval(window.setInterval(() => {
+      if (refreshingSessions) return;
+      refreshingSessions = true;
+      void this.sessionStore.refreshOtherDevices().then(changed => {
+        if (!changed) return;
+        for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_WISP)) {
+          if (leaf.view instanceof WispView) leaf.view.refreshExternalSessions();
+        }
+      }).catch(() => { /* A partial sync must not replace the current visible snapshot. */ })
+        .finally(() => { refreshingSessions = false; });
+    }, 15000));
     this.vaultTools = createVaultToolRegistry(this.app);
 
     this.registerView(

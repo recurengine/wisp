@@ -278,7 +278,7 @@ export class MembershipClient {
     if (!pair) throw new MembershipError("auth");
     this.refreshing = (async () => {
       try {
-        const next = await this.raw<unknown>(
+        const request = () => this.raw<unknown>(
           "user.UserService",
           "RefreshToken",
           {
@@ -287,6 +287,13 @@ export class MembershipClient {
             refreshToken: pair.refreshToken,
           },
         );
+        let next: unknown;
+        try { next = await request(); }
+        catch (error) {
+          if (!(error instanceof MembershipError) || error.code !== "network" || generation !== this.generation) throw error;
+          // The server recovers the same rotation result during its short retry window.
+          next = await request();
+        }
         if (generation !== this.generation)
           throw new MembershipError("changed");
         if (!isPair(next)) throw new MembershipError("invalid");

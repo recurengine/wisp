@@ -126,7 +126,7 @@ describe("SessionStore", () => {
     expect(data.sessions.find((session) => session.id === id)?.title).toBe("Product research");
   });
 
-  it("clears a session history without deleting the session", async () => {
+  it("clears history by replacing the session identity", async () => {
     const plugin = createPlugin();
     const store = new SessionStore(plugin as never, () => 1000);
     await store.load();
@@ -142,14 +142,14 @@ describe("SessionStore", () => {
     await expect(store.clearHistory(id)).resolves.toBe(true);
     expect(store.active().runs).toEqual([]);
     expect(store.list()).toHaveLength(1);
-    expect(store.active().id).toBe(id);
-    expect(store.active().title).toBe("Product research");
+    expect(store.active().id).not.toBe(id);
+    expect(store.active().title).toBe("New chat");
     expect(store.active().history).toEqual([]);
 
     const restored = new SessionStore(plugin as never, () => 2000);
     await restored.load();
-    expect(restored.active().id).toBe(id);
-    expect(restored.active().title).toBe("Product research");
+    expect(restored.active().id).toBe(store.active().id);
+    expect(restored.active().title).toBe("New chat");
     expect(restored.active().history).toEqual([]);
     expect(restored.active().runs).toEqual([]);
   });

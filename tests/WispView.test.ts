@@ -276,3 +276,19 @@ it("shows setup guidance immediately when opening an unconfigured plugin", async
   [...root.querySelectorAll<HTMLButtonElement>(".wisp-chat-setup button")].find(b => b.textContent === "Sign in")!.click();
   expect(open).toHaveBeenCalledWith(false);
 });
+
+it("copies a foreign conversation before sending instead of continuing its original run",async()=>{
+ const foreign={id:"other-session",ownerDevice:"other-device",title:"Other topic",createdAt:1,updatedAt:1,history:[{role:"user",content:"original question"},{role:"assistant",content:"original answer"}],runs:[]};
+ const persistence={deviceId:"local-device",load:async()=>({sessions:[foreign],activeSessionId:"other-session",migrated:true}),save:async()=>{}};
+ const store=new SessionStore(storage() as never,()=>1000,persistence);
+ await store.load(); await store.switchTo("other-session");
+ const runtime=new LiteAgentRuntime({async *stream(request){
+  expect(request.messages.some(message=>message.content==="original answer")).toBe(true);
+  yield {type:"text",text:"local answer"};
+ }},new LiteAgentToolRegistry());
+ const {root}=await openView(store,runtime); send(root,"continue here");
+ await vi.waitFor(()=>expect(store.active().history.some(message=>message.content==="local answer")).toBe(true));
+ expect(store.active().id).not.toBe("other-session");
+ expect(store.list().find(session=>session.id==="other-session")?.history).toEqual(foreign.history);
+ expect(root.textContent).toContain("Other device (read-only)");
+});
