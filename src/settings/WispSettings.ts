@@ -1,3 +1,4 @@
+import { renderHelp } from "./HelpSettings";
 import deepdianLogo from "../../assets/deepdian-logo.png";
 const CONTACT_CARD_URL = "https://www.rrecurengine.com/images/deepdian-contact.jpg";
 import { TrialWelcomeModal } from "../membership/TrialWelcomeModal";
@@ -180,7 +181,7 @@ export class WispSettingsStore {
 }
 
 export class WispSettingTab extends PluginSettingTab {
-  private selectedPage: "account" | "byok" | "about" = "account";
+  private selectedPage: "account" | "byok" | "help" | "about" = "account";
   private accountPanel?: MembershipPanel;
   private purchaseIntent = false;
   private draft?: WispSettings;
@@ -202,7 +203,7 @@ export class WispSettingTab extends PluginSettingTab {
     if (!membership) this.selectedPage = "byok";
   }
 
-  selectPage(page: "account" | "byok" | "about", purchaseIntent = false): void {
+  selectPage(page: "account" | "byok" | "help" | "about", purchaseIntent = false): void {
     this.selectedPage = page;
     this.purchaseIntent = purchaseIntent;
     this.accountPanel?.destroy();
@@ -217,15 +218,15 @@ export class WispSettingTab extends PluginSettingTab {
       this.containerEl.addClass("wisp-settings");
       root.createEl("p",{text:this.t("settings.workspace"),cls:"wisp-settings-subtitle"});
       const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
-      const pages=["account","byok","about"] as const;
+      const pages=["account","byok","help","about"] as const;
       for(const page of pages){
-        const button=tabs.createEl("button",{text:page==="account"?this.t("settings.accountTab"):page==="about"?this.t("settings.aboutTab"):"BYOK",attr:{type:"button",role:"tab","data-page":page,"aria-selected":String(this.selectedPage===page)}});
+        const button=tabs.createEl("button",{text:page==="account"?this.t("settings.accountTab"):page==="help"?this.t("settings.helpTab"):page==="about"?this.t("settings.aboutTab"):"BYOK",attr:{type:"button",role:"tab","data-page":page,"aria-selected":String(this.selectedPage===page)}});
         button.id=`wisp-settings-${page}-tab`;
         button.tabIndex=this.selectedPage===page?0:-1;
         button.addEventListener("click",()=>this.selectPage(page));
         button.addEventListener("keydown",event=>{
-          let next: "account" | "byok" | "about";
-          if(event.key==="Home")next="account";else if(event.key==="End")next="about";else if(event.key==="ArrowLeft"||event.key==="ArrowRight")next=pages[(pages.indexOf(page)+(event.key==="ArrowRight"?1:2))%pages.length];else return;
+          let next: "account" | "byok" | "help" | "about";
+          if(event.key==="Home")next="account";else if(event.key==="End")next="about";else if(event.key==="ArrowLeft"||event.key==="ArrowRight")next=pages[(pages.indexOf(page)+(event.key==="ArrowRight"?1:pages.length-1))%pages.length];else return;
           event.preventDefault();this.selectPage(next);
           this.containerEl.querySelector<HTMLButtonElement>(`[data-page="${next}"]`)?.focus();
         });
@@ -237,6 +238,7 @@ export class WispSettingTab extends PluginSettingTab {
     this.draft ??= { ...this.getSettings() };
     this.i18n.setLanguage(this.draft.language);
     const navigation = this.navigationDefinition();
+    if(this.selectedPage === "help") return [navigation,{name:this.t("settings.helpTab"),searchable:false,render:setting=>renderHelp(setting.settingEl,this.i18n)}];
     if(this.selectedPage === "about")return [navigation,{
       name:this.t("settings.aboutTab"),searchable:false,render:(setting)=>{
         const root=setting.settingEl;root.empty();root.addClass("wisp-about-setting");

@@ -15,6 +15,7 @@ vi.mock("obsidian", async (original) => ({
   setIcon: () => {},
   MarkdownRenderer: { render: async (_app: unknown, text: string, element: HTMLElement) => { element.textContent = text; } }
 }));
+import { MembershipClient } from "../src/membership/MembershipClient";
 import { WispView } from "../src/views/WispView";
 import { LiteAgentRuntime } from "../src/core/LiteAgentRuntime";
 import { LiteAgentToolRegistry } from "../src/core/LiteAgentToolRegistry";
@@ -26,13 +27,13 @@ import { installObsidianDom } from "./helpers/obsidian-dom";
 const views: WispView[] = [];
 beforeEach(installObsidianDom);
 afterEach(async () => { for (const view of views.splice(0)) await view.onClose(); document.body.replaceChildren(); });
-async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured = true) {
+async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured: boolean | (() => boolean) = true) {
   const root = document.createElement("div");
   root.append(document.createElement("div"), document.createElement("div"));
   document.body.append(root);
   const view = new WispView({ containerEl: root } as never, {
     createRuntime: () => runtime, getMaxSteps: () => 10, requestToolApproval: async () => "approve",
-    isDebugMode: () => false, isConfigured: () => configured, openSettings: () => {},
+    isDebugMode: () => false, isConfigured: () => typeof configured === "function" ? configured() : configured, openSettings: () => {},
     mobileLayout: "side", createTranscriptionProvider: () => null,
     sessionStore: store, i18n: new I18n("en"), membership
   });
@@ -291,4 +292,35 @@ it("copies a foreign conversation before sending instead of continuing its origi
  expect(store.active().id).not.toBe("other-session");
  expect(store.list().find(session=>session.id==="other-session")?.history).toEqual(foreign.history);
  expect(root.textContent).toContain("Other device (read-only)");
+});
+
+it("refreshes the open chat after login without losing the draft or requiring reopen",async()=>{
+ const secrets=new Map<string,string>();
+ const client=new MembershipClient({secrets:{getSecret:key=>secrets.get(key)??null,setSecret:(key,value)=>{secrets.set(key,value);}},uuid:()=>"device",now:()=>1000,
+ request:async()=>Response.json({userId:"1",accessToken:"access",refreshToken:"refresh",accessExpiresAtMs:"9999999999999",refreshExpiresAtMs:"9999999999999"})});
+ const store=new SessionStore(storage() as never);await store.load();
+ const runtime=new LiteAgentRuntime({async *stream(){yield {type:"text",text:"answer"};}},new LiteAgentToolRegistry());
+ const {view,root}=await openView(store,runtime,{client,open:()=>{}},()=>client.signedIn);
+ expect(root.querySelector(".wisp-chat-setup")).not.toBeNull();
+ expect(root.querySelector(".wisp-chat-welcome")).not.toBeNull();
+ expect(root.querySelectorAll(".wisp-chat-examples button")).toHaveLength(3);
+ const input=root.querySelector("textarea")!;input.value="my draft";
+ await client.login("test@example.com","123456");
+ expect(root.querySelector(".wisp-chat-setup")).toBeNull();expect(input.value).toBe("my draft");
+ expect(root.querySelectorAll(".wisp-chat-welcome")).toHaveLength(1);
+ expect(root.querySelectorAll(".wisp-chat-examples button")).toHaveLength(3);
+ await client.logout();
+ expect(root.querySelector(".wisp-chat-setup")).not.toBeNull();
+ expect(root.querySelectorAll(".wisp-chat-welcome")).toHaveLength(1);
+ await view.onClose();await client.logout();
+});
+
+it("shows and selects a new conversation tab after clicking plus",async()=>{
+ const store=new SessionStore(storage() as never);await store.load();const previous=store.active().id;
+ const runtime=new LiteAgentRuntime({async *stream(){yield {type:"text",text:"unused"};}},new LiteAgentToolRegistry());
+ const {root}=await openView(store,runtime);
+ root.querySelector<HTMLButtonElement>(".wisp-chat-new-session")!.click();
+ await vi.waitFor(()=>expect(root.querySelectorAll(".wisp-chat-session-tab")).toHaveLength(2));
+ expect(store.active().id).not.toBe(previous);
+ expect(root.querySelectorAll(".wisp-chat-session-tab.is-active")).toHaveLength(1);
 });

@@ -153,3 +153,12 @@ it("uses readable device/account directories while keeping stable ownership",asy
  expect(markdown).toContain("## Deepdian Agent助手 · ");expect(markdown).toContain("## 用户 · ");
  const other=f.device();await other.store.load();expect(other.store.isReadOnly(id)).toBe(true);
 });
+
+it("does not remove old device directories through the adapter when relocating or creating",async()=>{
+ const f=fixture(),d=f.device();await d.store.load();
+ Object.assign(d.app.vault.adapter,{rmdir:async()=>{throw new Error("EISDIR: rm cannot remove a directory");}});
+ const files=new DeviceSessionFiles(d.app as never,()=>({deviceType:"macOS",account:"user@example.com"}));
+ const restored=new SessionStore(d.plugin as never,()=>1000,files);
+ await expect(restored.load()).resolves.toBeUndefined();
+ await expect(restored.create()).resolves.toHaveProperty("title","New chat");
+});

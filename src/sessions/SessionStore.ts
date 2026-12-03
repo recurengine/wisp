@@ -109,8 +109,14 @@ export class SessionStore {
     const session = this.createSession();
     const activeIndex = this.sessions.findIndex((candidate) => candidate.id === this.activeSessionId);
     this.sessions.splice(activeIndex < 0 ? this.sessions.length : activeIndex + 1, 0, session);
+    const previousActive = this.activeSessionId;
     this.activeSessionId = session.id;
-    await this.persist();
+    try { await this.persist(); }
+    catch (error) {
+      this.sessions = this.sessions.filter(candidate => candidate.id !== session.id);
+      this.activeSessionId = previousActive;
+      throw error;
+    }
     return session;
   }
 

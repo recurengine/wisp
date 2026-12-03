@@ -125,13 +125,8 @@ export class DeviceSessionFiles implements SessionPersistence {
         paths.add(path);paths.add(statePath);
       }
       for(const path of this.ownedPaths)if(!paths.has(path)&&await adapter.exists(path))await adapter.remove(path);
-      const previousDirectories=new Set([...this.ownedPaths].map(path=>path.includes("/.state/") ? path.slice(0,path.indexOf("/.state/")) : path.slice(0,path.lastIndexOf("/"))));
-      for (const oldDirectory of previousDirectories) {
-        if (oldDirectory===dir || typeof adapter.rmdir!=="function") continue;
-        const oldState=`${oldDirectory}/.state`;
-        if(await adapter.exists(oldState)) {const entries=await adapter.list(oldState);if(!entries.files.length&&!entries.folders.length)await adapter.rmdir(oldState,false);}
-        if(await adapter.exists(oldDirectory)) {const entries=await adapter.list(oldDirectory);if(!entries.files.length&&!entries.folders.length)await adapter.rmdir(oldDirectory,false);}
-      }
+      // Keep empty legacy directories: some Obsidian adapters implement nonrecursive
+      // rmdir through file removal and throw EISDIR after the save has succeeded.
       this.ownedPaths=paths;
       this.app.saveLocalStorage("deepdian-conversation-order",snapshot.map(session=>session.id));
       this.app.saveLocalStorage("deepdian-active-conversation",active);

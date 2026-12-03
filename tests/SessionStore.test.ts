@@ -186,3 +186,11 @@ it("supplies complete tool-result pairs for a new request after interruption wit
   expect(history.at(-1)).toMatchObject({ role: "tool", toolCallId: "pending", content: expect.stringContaining("unknown") });
   expect(store.active().runs[0].operations[0].status).toBe("running");
 });
+
+it("rolls back a new tab when persistence fails",async()=>{
+ let fail=false;
+ const base=createPlugin();const plugin={loadData:base.loadData,saveData:async(value:unknown)=>{if(fail)throw new Error("disk unavailable");await base.saveData(value);}};
+ const store=new SessionStore(plugin as never);await store.load();const previous=store.active().id;fail=true;
+ await expect(store.create()).rejects.toThrow("disk unavailable");
+ expect(store.active().id).toBe(previous);expect(store.list()).toHaveLength(1);
+});

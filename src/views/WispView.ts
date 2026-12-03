@@ -36,6 +36,8 @@ export interface WispViewDeps {
 }
 
 export class WispView extends ItemView {
+  private creatingSession = false;
+  private unsubscribeMembership?: () => void;
   private inputEl?: HTMLTextAreaElement;
   private transcriptEl?: HTMLElement;
   private followTranscript = true;
@@ -201,6 +203,22 @@ export class WispView extends ItemView {
     this.updateInputState();
     this.renderPendingImage();
 
+    this.unsubscribeMembership?.();
+    const membership = this.deps.membership?.client;
+    let accountState = `${membership?.signedIn}|${membership?.userId}|${membership?.mode}`;
+    this.unsubscribeMembership = membership?.subscribe?.(() => {
+      const nextState = `${membership.signedIn}|${membership.userId}|${membership.mode}`;
+      if (nextState === accountState) return;
+      accountState = nextState;
+      if (this.deps.isConfigured()) {
+        this.transcriptEl?.querySelector(".wisp-chat-setup")?.remove();
+        if (!this.activeController && this.history.length === 0 && !this.transcriptEl?.querySelector(".wisp-chat-welcome")) this.renderWelcome();
+      }
+      else if (!this.activeController) this.appendError(this.t("view.configureProvider"));
+      this.refreshSessionSelector();
+      this.updateInputState();
+    });
+
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
       if (leaf?.view !== this || this.activeController || this.transcribing || this.voiceRecorder.isRecording) return;
       if (this.history.length === 0) this.renderActiveSession();
@@ -208,6 +226,8 @@ export class WispView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.unsubscribeMembership?.();
+    this.unsubscribeMembership = undefined;
     this.stop();
     await this.activeRunFinished;
     this.clearDragState();
@@ -438,10 +458,16 @@ export class WispView extends ItemView {
       new Notice(this.t("view.finishBeforeCreate"));
       return;
     }
-    await this.deps.sessionStore.create();
-    this.refreshSessionSelector();
-    this.renderActiveSession();
-    this.inputEl?.focus();
+    if (this.creatingSession) return;
+    this.creatingSession = true;
+    try {
+      await this.deps.sessionStore.create();
+      this.refreshSessionSelector();
+      this.renderActiveSession();
+      this.inputEl?.focus();
+    } catch {
+      new Notice(this.t("view.createSessionFailed"));
+    } finally { this.creatingSession = false; }
   }
 
   private async switchSession(id: string): Promise<void> {
@@ -560,10 +586,6 @@ export class WispView extends ItemView {
 
   private renderWelcome(): void {
     if (!this.transcriptEl) return;
-    if (!this.deps.isConfigured()) {
-      this.appendError(this.t("view.configureProvider"));
-      return;
-    }
     const welcome = this.transcriptEl.createDiv({ cls: "wisp-chat-welcome" });
     welcome.createDiv({ cls: "wisp-chat-welcome-mark", text: "D" });
     welcome.createEl("h3", { text: this.t("view.workingOn") });
@@ -579,6 +601,7 @@ export class WispView extends ItemView {
         this.inputEl.focus();
       });
     }
+    if (!this.deps.isConfigured()) this.appendError(this.t("view.configureProvider"));
   }
 
   private async submit(resume?: AgentRun): Promise<void> {

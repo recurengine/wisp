@@ -1,0 +1,30 @@
+// @vitest-environment happy-dom
+import {beforeEach,expect,it,vi} from "vitest";
+vi.mock("obsidian",async original=>({...await original<object>(),PluginSettingTab:class{update(){}},Notice:class{}}));
+import {WispSettingTab,DEFAULT_WISP_SETTINGS} from "../src/settings/WispSettings";
+import type {SettingDefinition,Setting} from "obsidian";
+import {installObsidianDom} from "./helpers/obsidian-dom";
+beforeEach(installObsidianDom);
+it("offers a keyboard-accessible help page with storage and partial BYOK guidance",()=>{
+ const tab=new WispSettingTab({} as never,{} as never,()=>({...DEFAULT_WISP_SETTINGS,language:"zh-CN"}),vi.fn(),{chat:vi.fn(),voice:vi.fn(),web:vi.fn()});
+ const container=document.createElement("div");Object.defineProperty(tab,"containerEl",{value:container});
+ const navigation=container.createDiv();(tab.getSettingDefinitions()[0] as SettingDefinition).render?.({settingEl:navigation} as Setting,{} as never);
+ navigation.querySelector('[data-page="byok"]')!.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+ const help=tab.getSettingDefinitions()[1] as SettingDefinition;expect(help.name).toBe("帮助与使用");
+ const panel=container.createDiv();help.render?.({settingEl:panel} as Setting,{} as never);
+ expect(panel.getAttribute("aria-labelledby")).toBe("wisp-settings-help-tab");
+ expect(panel.textContent).toContain("Deepdian/conversations/");
+ expect(panel.textContent).toContain("托管 AI 对话完全基于 DeepSeek API");
+ expect(panel.textContent).toContain("语音转写与网页搜索使用独立服务");
+ const text=panel.textContent!;
+ expect(text.indexOf("为什么做 Deepdian Agent")).toBeLessThan(text.indexOf("会话存在哪里"));
+ expect(text.indexOf("它是怎么工作的")).toBeLessThan(text.indexOf("会话存在哪里"));
+ expect(panel.textContent).toContain("不在服务端保存你的云端聊天历史");
+ expect(panel.textContent).toContain("各设备分别管理自己的会话");
+ expect(panel.textContent).toContain("不经过 Deepdian 托管后端");
+ expect(panel.textContent).toContain("发送到你选择的服务商");
+ expect(panel.querySelectorAll("tbody tr")).toHaveLength(3);
+ expect(panel.textContent).toContain("已配置的文字对话仍可使用");
+ expect(panel.textContent).toContain("只配置 ASR 或 Web Search 不会自动获得 AI 对话能力");
+ expect(panel.querySelectorAll("input,textarea")).toHaveLength(0);
+});

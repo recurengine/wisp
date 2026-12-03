@@ -1852,3 +1852,30 @@
   white-space: normal;
   line-height: 1.4;
 }
+
+/* Help is a reading surface: comfortable line length, native theme colors. */
+.wisp-settings .wisp-help-setting.setting-item { display: block; padding: 0 16px 24px; border: 0; }
+.wisp-help { width: 100%; max-width: 720px; font-size: var(--font-ui-small); line-height: 1.75; }
+.wisp-help-intro { padding: 8px 0 20px; }
+.wisp-help p { margin: 8px 0 0; color: var(--text-muted); }
+.wisp-help .wisp-help-heading.setting-item { margin: 0; padding: 0; border: 0; }
+.wisp-help .wisp-help-heading .setting-item-info { margin: 0; }
+.wisp-help .wisp-help-heading .setting-item-control { display: none; }
+.wisp-help-intro .setting-item-name { font-size: var(--font-ui-large); }
+.wisp-help-section { margin-top: 16px; padding: 20px; border: 1px solid var(--background-modifier-border); border-radius: 12px; }
+.wisp-help-label { display: block; margin-top: 16px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.wisp-help-path { display: block; margin-top: 6px; padding: 12px; border-radius: 6px; background: var(--background-secondary); white-space: normal; overflow-wrap: anywhere; }
+.wisp-help-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-top: 12px; }
+.wisp-help-mode { padding: 16px; background: var(--background-secondary); border-radius: 8px; }
+.wisp-help-notice { margin-top: 16px; padding: 16px 20px; border-left: 3px solid var(--interactive-accent); border-radius: 0 8px 8px 0; background: var(--background-secondary); }
+.wisp-help-table-wrap { margin: 16px 0; overflow-x: auto; }
+.wisp-help-table-wrap:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.wisp-help table { width: 100%; border-collapse: collapse; font-size: var(--font-ui-smaller); }
+.wisp-help th, .wisp-help td { padding: 12px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--background-modifier-border); }
+.wisp-help thead { background: var(--background-secondary); }
+.wisp-help tbody th { min-width: 100px; font-weight: 500; }
+.wisp-help ol { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: help-step; }
+.wisp-help ol > li { display: grid; grid-template-columns: 1.25em minmax(0, 1fr); gap: 8px; padding: 0; margin: 8px 0 0; counter-increment: help-step; }
+.wisp-help ol > li::before { content: counter(help-step) "."; color: var(--text-muted); }
+.wisp-settings-tabs { overflow-x: auto; }
+.wisp-settings-tabs button { flex-shrink: 0; white-space: nowrap; }

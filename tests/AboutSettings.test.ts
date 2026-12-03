@@ -9,7 +9,7 @@ it('loads the current remote contact image and allows keyboard navigation to Abo
  const tab=new WispSettingTab({} as never,{} as never,()=>({...DEFAULT_WISP_SETTINGS,language:'zh-CN'}),vi.fn(),{chat:vi.fn(),voice:vi.fn(),web:vi.fn()});
  const container=document.createElement('div');Object.defineProperty(tab,'containerEl',{value:container});
  const nav=tab.getSettingDefinitions()[0] as SettingDefinition;const navigation=container.createDiv();nav.render?.({settingEl:navigation} as Setting,{} as never);
- expect(navigation.querySelectorAll('[role="tab"]')).toHaveLength(3);
+ expect(navigation.querySelectorAll('[role="tab"]')).toHaveLength(4);
  navigation.querySelector('[data-page="byok"]')!.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
  const about=tab.getSettingDefinitions()[1] as SettingDefinition;expect(about.name).toBe('关于');
  const panel=container.createDiv();about.render?.({settingEl:panel} as Setting,{} as never);
