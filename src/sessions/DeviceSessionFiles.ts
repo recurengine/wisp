@@ -39,6 +39,18 @@ export class DeviceSessionFiles implements SessionPersistence {
     const clean=(text:string)=>Array.from(text.replace(/[\\/:*?"<>|\u0000-\u001f]/g," ").replace(/\s+/g," ").trim()).slice(0,60).join("") || "未登录";
     return `${ROOT}/${clean(value.deviceType)}-${clean(value.account)}-${this.deviceId.slice(0,8)}`;
   }
+  private closedForeignSessions(): Set<string> {
+    const value: unknown = this.app.loadLocalStorage("deepdian-closed-foreign-conversations");
+    return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+  }
+  setForeignSessionClosed(owner: string, id: string, closed: boolean): void {
+    if (owner === this.deviceId || !/^[a-zA-Z0-9-]+$/.test(owner) || !/^[a-zA-Z0-9-]+$/.test(id)) throw new Error("Invalid foreign conversation identity");
+    const values = this.closedForeignSessions(), key = `${owner}/${id}`;
+    if (closed) values.add(key); else values.delete(key);
+    this.app.saveLocalStorage("deepdian-closed-foreign-conversations", [...values]);
+  }
+  hasClosedForeignSessions(): boolean { return this.closedForeignSessions().size > 0; }
+  restoreClosedForeignSessions(): void { this.app.saveLocalStorage("deepdian-closed-foreign-conversations", []); }
   async load(): Promise<{sessions: unknown[]; activeSessionId: string; migrated: boolean; needsUpgrade: boolean}> {
     const sessions = new Map<string, unknown>();
     const adapter = this.app.vault.adapter;
@@ -92,7 +104,11 @@ export class DeviceSessionFiles implements SessionPersistence {
         }
       }
     }
-    const values = [...sessions.values()];
+    const closed = this.closedForeignSessions();
+    const values = [...sessions.values()].filter(value => {
+      const session = value as {id:string; ownerDevice:string};
+      return session.ownerDevice === this.deviceId || !closed.has(`${session.ownerDevice}/${session.id}`);
+    });
     const order: unknown = this.app.loadLocalStorage("deepdian-conversation-order");
     if (Array.isArray(order)) values.sort((a,b)=>{
       const rank=(value:unknown)=>{const index=order.indexOf((value as {id:string}).id);return index<0?order.length:index;};

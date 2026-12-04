@@ -20,6 +20,9 @@ export interface WispSession {
 
 export interface SessionPersistence {
  readonly deviceId: string;
+ setForeignSessionClosed?(owner: string, id: string, closed: boolean): void;
+ hasClosedForeignSessions?(): boolean;
+ restoreClosedForeignSessions?(): void;
  load(): Promise<{sessions: unknown[]; activeSessionId: string; migrated: boolean; needsUpgrade?: boolean}>;
  save(sessions: readonly WispSession[], active: string): Promise<void>;
 }
@@ -118,6 +121,30 @@ export class SessionStore {
       throw error;
     }
     return session;
+  }
+
+  async closeForeignSession(id: string): Promise<boolean> {
+    const session = this.sessions.find(candidate => candidate.id === id);
+    if (!session || !this.isReadOnly(id) || !session.ownerDevice || !this.persistence?.setForeignSessionClosed) return false;
+    const previous = [...this.sessions], previousActive = this.activeSessionId;
+    this.persistence.setForeignSessionClosed(session.ownerDevice, id, true);
+    this.sessions = this.sessions.filter(candidate => candidate.id !== id);
+    if (!this.sessions.length) this.sessions = [this.createSession()];
+    if (previousActive === id) this.activeSessionId = (this.sessions.find(candidate => !this.isReadOnly(candidate.id)) ?? this.sessions[0]).id;
+    try { await this.persist(); }
+    catch (error) {
+      this.sessions = previous; this.activeSessionId = previousActive;
+      this.persistence.setForeignSessionClosed(session.ownerDevice, id, false);
+      throw error;
+    }
+    return true;
+  }
+
+  hasClosedForeignSessions(): boolean { return this.persistence?.hasClosedForeignSessions?.() ?? false; }
+
+  async restoreClosedForeignSessions(): Promise<void> {
+    this.persistence?.restoreClosedForeignSessions?.();
+    await this.refreshOtherDevices();
   }
 
   async delete(id: string): Promise<boolean> {

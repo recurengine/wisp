@@ -332,3 +332,10 @@ it("selects a local skill from slash menu without sending or clearing the draft"
  await vi.waitFor(()=>expect(root.querySelector(".wisp-skill-option")).toBeTruthy());root.querySelector<HTMLButtonElement>(".wisp-skill-option")!.click();
  expect(input.value).toBe("/local.test ");expect(root.querySelector<HTMLElement>(".wisp-skill-menu")!.hidden).toBe(true);expect(requests).toBe(0);
 });
+
+it("allows closing a read-only device tab locally instead of presenting a disabled delete button",async()=>{
+ const foreign={id:'phone-session',ownerDevice:'phone',title:'Phone chat',createdAt:1,updatedAt:1,history:[{role:'user',content:'phone history'}],runs:[]};let closed=false;
+ const persistence={deviceId:'desktop',load:async()=>({sessions:closed?[]:[foreign],activeSessionId:'',migrated:true}),save:async()=>{},setForeignSessionClosed:(_owner:string,_id:string,value:boolean)=>{closed=value;}};
+ const store=new SessionStore(storage() as never,()=>100,persistence);await store.load();const runtime=new LiteAgentRuntime({async *stream(){yield {type:'text',text:'unused'};}},new LiteAgentToolRegistry());const {root}=await openView(store,runtime);
+ const tab=[...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(t=>t.textContent?.includes('Phone chat'))!;const close=tab.querySelector<HTMLButtonElement>('.wisp-chat-session-tab-close')!;expect(close.disabled).toBe(false);close.click();await vi.waitFor(()=>expect(root.textContent).not.toContain('Phone chat'));expect(closed).toBe(true);
+});

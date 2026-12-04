@@ -332,9 +332,8 @@ export class WispView extends ItemView {
       const closeButton = tab.createEl("button", {
         cls: "wisp-chat-session-tab-close",
         text: "×",
-        attr: { type: "button", "aria-label": this.t("view.closeSession"), title: this.t("view.closeSession") }
+        attr: { type: "button", "aria-label": this.t(this.deps.sessionStore.isReadOnly(session.id) ? "view.closeForeignSession" : "view.closeSession"), title: this.t(this.deps.sessionStore.isReadOnly(session.id) ? "view.closeForeignSession" : "view.closeSession") }
       });
-      closeButton.disabled = this.deps.sessionStore.isReadOnly(session.id);
       this.registerDomEvent(closeButton, "click", (event) => {
         event.stopPropagation();
         void this.deleteSession(session.id);
@@ -527,6 +526,14 @@ export class WispView extends ItemView {
     }
     const session = this.deps.sessionStore.list().find((candidate) => candidate.id === id);
     if (!session) return;
+    if (this.deps.sessionStore.isReadOnly(id)) {
+      try {
+        if (!(await this.deps.sessionStore.closeForeignSession(id))) { new Notice(this.t("view.closeSessionFailed")); return; }
+        this.refreshSessionSelector(); this.renderActiveSession(); this.inputEl?.focus();
+        new Notice(this.t("view.foreignSessionClosed"));
+      } catch { new Notice(this.t("view.closeSessionFailed")); }
+      return;
+    }
     if (this.deps.sessionStore.list().length <= 1) {
       new Notice(this.t("view.lastSession"));
       return;
@@ -553,11 +560,16 @@ export class WispView extends ItemView {
         .setDisabled(this.deps.sessionStore.isReadOnly(session.id) || !this.hasClearableHistory(session.id))
         .onClick(() => void this.clearSessionHistory(session.id)))
       .addItem((item) => item
-        .setTitle(this.t("view.deleteSession"))
-        .setDisabled(this.deps.sessionStore.isReadOnly(session.id))
-        .setIcon("trash-2")
-        .setWarning(true)
+        .setTitle(this.t(this.deps.sessionStore.isReadOnly(session.id) ? "view.closeForeignSession" : "view.deleteSession"))
+        .setIcon(this.deps.sessionStore.isReadOnly(session.id) ? "x" : "trash-2")
+        .setWarning(!this.deps.sessionStore.isReadOnly(session.id))
         .onClick(() => void this.deleteSession(session.id)));
+    if (this.deps.sessionStore.hasClosedForeignSessions()) {
+      menu.addSeparator();
+      menu.addItem(item => item.setTitle(this.t("view.restoreForeignSessions")).setIcon("history").onClick(() => {
+        void this.deps.sessionStore.restoreClosedForeignSessions().then(() => {this.refreshSessionSelector();this.renderActiveSession();}).catch(() => {new Notice(this.t("view.closeSessionFailed"));});
+      }));
+    }
     const membership = this.deps.membership;
     if (membership) {
       menu.addSeparator();

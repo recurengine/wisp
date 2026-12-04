@@ -162,3 +162,19 @@ it("does not remove old device directories through the adapter when relocating o
  await expect(restored.load()).resolves.toBeUndefined();
  await expect(restored.create()).resolves.toHaveProperty("title","New chat");
 });
+
+it("closes a foreign tab locally across refresh and restart without deleting its source, and can restore it",async()=>{
+ const f=fixture(),phone=f.device(),computer=f.device();await phone.store.load();const remoteId=phone.store.active().id;await phone.store.updateHistory(remoteId,[{role:'user',content:'phone history'}]);await computer.store.load();await computer.store.switchTo(remoteId);
+ const original=new Map(f.files);expect(await computer.store.closeForeignSession(remoteId)).toBe(true);expect(computer.store.list().some(s=>s.id===remoteId)).toBe(false);expect(computer.store.isReadOnly(computer.store.active().id)).toBe(false);
+ for(const [path,content] of original)if(path.includes(`/${phone.persistence.deviceId}/`))expect(f.files.get(path)).toBe(content);
+ await phone.store.updateHistory(remoteId,[{role:'user',content:'phone history'},{role:'assistant',content:'updated remotely'}]);await computer.store.refreshOtherDevices();expect(computer.store.list().some(s=>s.id===remoteId)).toBe(false);
+ const restored=new SessionStore(computer.plugin as never,()=>1000,new DeviceSessionFiles(computer.app as never));await restored.load();expect(restored.list().some(s=>s.id===remoteId)).toBe(false);expect(restored.hasClosedForeignSessions()).toBe(true);
+ await restored.restoreClosedForeignSessions();expect(restored.list().some(s=>s.id===remoteId)).toBe(true);expect(restored.hasClosedForeignSessions()).toBe(false);expect(await restored.delete(remoteId)).toBe(false);
+});
+
+it('rolls back local dismissal if tab state persistence fails',async()=>{
+ const f=fixture(),phone=f.device(),computer=f.device();await phone.store.load();const remoteId=phone.store.active().id;await computer.store.load();await computer.store.switchTo(remoteId);
+ const save=computer.app.saveLocalStorage;computer.app.saveLocalStorage=(key,value)=>{if(key==='deepdian-conversation-order')throw Error('disk failure');return save(key,value);};
+ await expect(computer.store.closeForeignSession(remoteId)).rejects.toThrow('disk failure');expect(computer.store.active().id).toBe(remoteId);expect(computer.store.hasClosedForeignSessions()).toBe(false);
+ computer.app.saveLocalStorage=save;await computer.store.refreshOtherDevices();expect(computer.store.list().some(s=>s.id===remoteId)).toBe(true);
+});
