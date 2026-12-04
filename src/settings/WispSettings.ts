@@ -202,7 +202,8 @@ export class WispSettingTab extends PluginSettingTab {
     private readonly membership?: MembershipClient,
     private readonly skills?: LocalSkills,
     private readonly capabilities?: PluginCapabilities,
-    private readonly conversations?: { getShowForeign: () => boolean; setShowForeign: (show: boolean) => Promise<void> }
+    private readonly conversations?: { getShowForeign: () => boolean; setShowForeign: (show: boolean) => Promise<void> },
+    private readonly useSkill?: (id: string, example: string) => Promise<void>
   ) {
     super(app, plugin);
     this.i18n = new I18n();
@@ -258,7 +259,7 @@ export class WispSettingTab extends PluginSettingTab {
         });
       }
     }];
-    if(this.selectedPage === "skills" && this.skills && this.capabilities) return [navigation,{name:"技能",searchable:false,render:setting=>renderSkillsSettings(setting.settingEl,this.app,this.skills!,this.capabilities!)}];
+    if(this.selectedPage === "skills" && this.skills && this.capabilities) return [navigation,{name:"技能",searchable:false,render:setting=>renderSkillsSettings(setting.settingEl,this.app,this.skills!,this.capabilities!,this.useSkill)}];
     if(this.selectedPage === "help") return [navigation,{name:this.t("settings.helpTab"),searchable:false,render:setting=>renderHelp(setting.settingEl,this.i18n)}];
     if(this.selectedPage === "about")return [navigation,{
       name:this.t("settings.aboutTab"),searchable:false,render:(setting)=>{

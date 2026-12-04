@@ -1933,3 +1933,26 @@
   object-fit: contain;
   border-radius: 6px;
 }
+
+.wisp-skills-guide,
+.wisp-skill-example {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.wisp-skills-guide {
+  border-left: 3px solid var(--interactive-accent);
+}
+
+.wisp-skills-guide p,
+.wisp-skill-example p {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+
+.wisp-skill-example code {
+  overflow-wrap: anywhere;
+  font-size: var(--font-smallest);
+  color: var(--text-muted);
+}

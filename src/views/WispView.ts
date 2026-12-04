@@ -431,6 +431,19 @@ export class WispView extends ItemView {
     this.dragPointerId = undefined;
   }
 
+  prepareSkillDraft(id: string, example: string): boolean {
+    if (!this.inputEl || this.activeController || this.transcribing || this.voiceRecorder.isRecording) {
+      new Notice(this.t("view.finishBeforeSwitch"));
+      return false;
+    }
+    const draft = this.inputEl.value.replace(/^\/(?:builtin|local)\.[\w.-]+(?:\s+|$)/, "").trim();
+    this.inputEl.value = `/${id} ${draft || example}`;
+    this.resizeInput();
+    this.updateInputState();
+    this.inputEl.focus();
+    return true;
+  }
+
   refreshExternalSessions(): void {
     this.refreshSessionSelector();
     if (!this.activeController) this.renderActiveSession();

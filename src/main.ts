@@ -136,6 +136,13 @@ export default class WispPlugin extends Plugin {
               if(leaf.view instanceof WispView) leaf.view.refreshExternalSessions();
             }
           }
+        },
+        async (id, example) => {
+          if (!(await this.localSkills.available()).some(skill => skill.id === id)) throw new Error("技能不可用，请检查启用状态与依赖。");
+          await this.activateView();
+          const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_WISP).map(leaf => leaf.view).find(view => view instanceof WispView);
+          if (!(view instanceof WispView) || !view.prepareSkillDraft(id, example)) return;
+          (this.app as unknown as { setting?: { close: () => void } }).setting?.close();
         }
       );
     this.addSettingTab(this.settingTab);

@@ -339,3 +339,7 @@ it("allows closing a read-only device tab locally instead of presenting a disabl
  const store=new SessionStore(storage() as never,()=>100,persistence);await store.load();const runtime=new LiteAgentRuntime({async *stream(){yield {type:'text',text:'unused'};}},new LiteAgentToolRegistry());const {root}=await openView(store,runtime);
  const tab=[...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(t=>t.textContent?.includes('Phone chat'))!;const close=tab.querySelector<HTMLButtonElement>('.wisp-chat-session-tab-close')!;expect(close.disabled).toBe(false);close.click();await vi.waitFor(()=>expect(root.textContent).not.toContain('Phone chat'));expect(closed).toBe(true);
 });
+it('prepares a skill draft without sending and preserves an existing task draft',async()=>{
+ const store=new SessionStore(storage() as never);await store.load();let calls=0;const runtime=new LiteAgentRuntime({async *stream(){calls++;yield {type:'text',text:'unused'};}},new LiteAgentToolRegistry());const {view,root}=await openView(store,runtime);const input=root.querySelector('textarea')!;input.value='整理我的读书笔记';
+ expect(view.prepareSkillDraft('builtin.note-summary','请整理指定笔记')).toBe(true);expect(input.value).toBe('/builtin.note-summary 整理我的读书笔记');expect(calls).toBe(0);
+});

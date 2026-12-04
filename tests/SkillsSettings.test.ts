@@ -126,3 +126,8 @@ it("aborting a pending preview prevents later button actions", async () => {
   expect(await result).toBe("cancel");
   expect(files.size).toBe(0);
 });
+it('explains triggering skills and offers a ready-to-edit chat example for enabled skills',async()=>{
+ const {skills,local}=fixture();const entry=(await skills.list()).find(s=>s.id==='builtin.note-summary')!;await skills.enable(entry.id,entry.revision);const use=vi.fn(async()=>{});const root=document.body.createDiv();const app={loadLocalStorage:(k:string)=>local.get(k),saveLocalStorage:(k:string,v:unknown)=>local.set(k,v),plugins:{manifests:{},plugins:{}}};
+ renderSkillsSettings(root,app as never,skills,new PluginCapabilities(app as never,true),use);await tick();click('内置技能');await tick();expect(root.textContent).toContain('如何使用');expect(root.textContent).toContain('输入 /');expect(root.textContent).toContain('不会自动发送');
+ const card=[...root.querySelectorAll<HTMLElement>('.wisp-skill-card')].find(c=>c.textContent?.includes('builtin.note-summary'))!;expect(card.textContent).toContain('试着这样说');[...card.querySelectorAll('button')].find(b=>b.textContent==='去对话中使用')!.click();await tick();expect(use).toHaveBeenCalledWith('builtin.note-summary',expect.stringContaining('笔记'));
+});

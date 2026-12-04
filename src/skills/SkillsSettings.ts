@@ -12,6 +12,7 @@ export function renderSkillsSettings(
   app: App,
   skills: LocalSkills,
   capabilities: PluginCapabilities,
+  useSkill?: (id: string, example: string) => Promise<void>,
 ): void {
   root.empty();
   root.addClass("wisp-skills-setting");
@@ -220,6 +221,11 @@ export function renderSkillsSettings(
       const entries = await skills.list();
       if (version !== generation) return;
       content.empty();
+      const guide = content.createDiv({ cls: "wisp-skills-guide" });
+      guide.createEl("strong", { text: "如何使用" });
+      guide.createEl("p", { text: "① 先在本机启用技能；提示缺少依赖时，到「扩展能力」检查插件安装与授权。" });
+      guide.createEl("p", { text: "② 在对话框输入 /，选择技能，再补充笔记名、路径或具体任务。也可以直接描述需求，由助手按需选择已启用的技能。" });
+      guide.createEl("p", { text: "③ 点击「去对话中使用」会填入可编辑的示例，不会自动发送。替换示例中的笔记或目录后再发送；具体写入仍需审批。" });
       const selected = entries.filter(
         (s) =>
           s.builtin === (section === "builtin") &&
@@ -254,6 +260,21 @@ export function renderSkillsSettings(
       text: `${s.id} · ${s.platforms.map((p) => (p === "desktop" ? "桌面端" : "手机端")).join(" / ")}`,
       cls: "wisp-skills-muted",
     });
+    const examples: Record<string, string> = {
+      "builtin.note-summary": "请整理《笔记名》的结构和摘要，先展示修改建议。",
+      "builtin.related-notes": "查找与“主题”相关的笔记，并说明它们之间的关联。",
+      "builtin.obsidian-markdown": "请整理《笔记名》的属性和双链，先给修改方案。",
+      "builtin.canvas-map": "根据《笔记名》创建一个 Canvas 知识地图。",
+      "builtin.bases-table": "为“读书笔记”目录创建书单表格，显示名称和阅读状态。",
+      "builtin.dataview-query": "查询“读书笔记”目录中 status 为 reading 的笔记。",
+      "builtin.tasks-review": "列出今天未完成和逾期的任务，先不要修改。",
+      "builtin.quickadd-capture": "使用我的“记录灵感”QuickAdd 流程记录：这里填写灵感内容。",
+    };
+    const example = examples[s.id] ?? `请使用“${s.name}”完成以下任务：这里填写具体需求。`;
+    const usage = card.createDiv({ cls: "wisp-skill-example" });
+    usage.createEl("strong", { text: "试着这样说" });
+    usage.createEl("p", { text: example });
+    usage.createEl("code", { text: `/${s.id}` });
     const details = card.createEl("details");
     details.createEl("summary", { text: "查看说明与依赖" });
     details.createEl("p", { text: `使用时机：${s.when_to_use}` });
@@ -264,6 +285,12 @@ export function renderSkillsSettings(
     if (s.path)
       details.createEl("p", { text: s.path, cls: "wisp-skills-muted" });
     const buttons = card.createDiv({ cls: "wisp-skills-actions" });
+    if (useSkill && s.revision) {
+      const use = buttons.createEl("button", { text: "去对话中使用" });
+      use.disabled = s.status !== "可用";
+      use.title = use.disabled ? `当前${s.status}，请先启用并检查依赖` : "填入草稿，由你确认后发送";
+      use.addEventListener("click", () => action(() => useSkill(s.id, example)));
+    }
     if (s.revision) {
       const toggle = buttons.createEl("button", {
         text:
