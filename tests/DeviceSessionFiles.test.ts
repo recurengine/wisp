@@ -15,9 +15,10 @@ function fixture() {
       folders: [...folders].filter(key => key.slice(0,key.lastIndexOf("/"))===path)
     })
   };
-  const device = () => {
+  const device = (showForeign = true) => {
     const local = new Map<string,unknown>();
     const app = { vault:{adapter}, loadLocalStorage:(key:string)=>local.get(key) ?? null, saveLocalStorage:(key:string,value:unknown)=>local.set(key,value) };
+    if (showForeign) app.saveLocalStorage("deepdian-show-foreign-conversations", true);
     const persistence = new DeviceSessionFiles(app as never);
     const plugin = { loadData: async()=>({}), saveData: async()=>{throw new Error("sessions must not write plugin data");} };
     const store = new SessionStore(plugin as never, ()=>1000,persistence);
@@ -177,4 +178,13 @@ it('rolls back local dismissal if tab state persistence fails',async()=>{
  const save=computer.app.saveLocalStorage;computer.app.saveLocalStorage=(key,value)=>{if(key==='deepdian-conversation-order')throw Error('disk failure');return save(key,value);};
  await expect(computer.store.closeForeignSession(remoteId)).rejects.toThrow('disk failure');expect(computer.store.active().id).toBe(remoteId);expect(computer.store.hasClosedForeignSessions()).toBe(false);
  computer.app.saveLocalStorage=save;await computer.store.refreshOtherDevices();expect(computer.store.list().some(s=>s.id===remoteId)).toBe(true);
+});
+
+it('hides foreign conversations by default with a device-local opt-in setting',async()=>{
+ const f=fixture(),phone=f.device(false),computer=f.device(false);await phone.store.load();const phoneId=phone.store.active().id;await computer.store.load();const localId=computer.store.active().id;
+ expect(computer.store.list().some(s=>s.id===phoneId)).toBe(false);
+ computer.persistence.setShowForeignSessions(true);await computer.store.refreshOtherDevices();expect(computer.store.list().some(s=>s.id===phoneId)).toBe(true);expect(computer.store.isReadOnly(phoneId)).toBe(true);
+ await computer.store.switchTo(phoneId);computer.persistence.setShowForeignSessions(false);await computer.store.refreshOtherDevices();expect(computer.store.list().some(s=>s.id===phoneId)).toBe(false);expect(computer.store.active().id).toBe(localId);
+ const restored=new SessionStore(computer.plugin as never,()=>1000,new DeviceSessionFiles(computer.app as never));await restored.load();expect(restored.list().some(s=>s.id===phoneId)).toBe(false);
+ expect(phone.persistence.showForeignSessions()).toBe(false);expect(f.files.has([...f.files.keys()].find(p=>p.endsWith(`/${phoneId}.json`))!)).toBe(true);
 });

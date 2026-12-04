@@ -124,7 +124,19 @@ export default class WispPlugin extends Plugin {
         },
         this.membership,
         this.localSkills,
-        this.pluginCapabilities
+        this.pluginCapabilities,
+        {
+          getShowForeign: () => deviceFiles.showForeignSessions(),
+          setShowForeign: async (show) => {
+            const previous=deviceFiles.showForeignSessions();
+            deviceFiles.setShowForeignSessions(show);
+            try { await this.sessionStore.refreshOtherDevices(); await this.sessionStore.refreshDeviceLocation(); }
+            catch(error) {deviceFiles.setShowForeignSessions(previous);await this.sessionStore.refreshOtherDevices();throw error;}
+            for(const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_WISP)) {
+              if(leaf.view instanceof WispView) leaf.view.refreshExternalSessions();
+            }
+          }
+        }
       );
     this.addSettingTab(this.settingTab);
 

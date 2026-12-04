@@ -39,6 +39,8 @@ export class DeviceSessionFiles implements SessionPersistence {
     const clean=(text:string)=>Array.from(text.replace(/[\\/:*?"<>|\u0000-\u001f]/g," ").replace(/\s+/g," ").trim()).slice(0,60).join("") || "未登录";
     return `${ROOT}/${clean(value.deviceType)}-${clean(value.account)}-${this.deviceId.slice(0,8)}`;
   }
+  showForeignSessions(): boolean { return this.app.loadLocalStorage("deepdian-show-foreign-conversations") === true; }
+  setShowForeignSessions(show: boolean): void { this.app.saveLocalStorage("deepdian-show-foreign-conversations", show); }
   private closedForeignSessions(): Set<string> {
     const value: unknown = this.app.loadLocalStorage("deepdian-closed-foreign-conversations");
     return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
@@ -49,12 +51,13 @@ export class DeviceSessionFiles implements SessionPersistence {
     if (closed) values.add(key); else values.delete(key);
     this.app.saveLocalStorage("deepdian-closed-foreign-conversations", [...values]);
   }
-  hasClosedForeignSessions(): boolean { return this.closedForeignSessions().size > 0; }
+  hasClosedForeignSessions(): boolean { return this.showForeignSessions() && this.closedForeignSessions().size > 0; }
   restoreClosedForeignSessions(): void { this.app.saveLocalStorage("deepdian-closed-foreign-conversations", []); }
   async load(): Promise<{sessions: unknown[]; activeSessionId: string; migrated: boolean; needsUpgrade: boolean}> {
     const sessions = new Map<string, unknown>();
     const adapter = this.app.vault.adapter;
     let needsUpgrade = false;
+    const showForeign = this.showForeignSessions();
     if (await adapter.exists(ROOT)) {
       for (const folder of (await adapter.list(ROOT)).folders) {
         let owner = folder.slice(ROOT.length+1);
@@ -67,6 +70,7 @@ export class DeviceSessionFiles implements SessionPersistence {
           } catch { continue; }
         }
         if (!/^[a-zA-Z0-9-]+$/.test(owner)) continue;
+        if (owner !== this.deviceId && !showForeign) continue;
         if (owner===this.deviceId) {
           if (await adapter.exists(descriptor)) this.ownedPaths.add(descriptor);
           if (folder!==this.directory || this.label) needsUpgrade=true;
