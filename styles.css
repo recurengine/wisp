@@ -1588,7 +1588,10 @@
 }
 
 .wisp-device .wisp-chat-header .wisp-chat-session-tab {
+  max-width: 96px;
   min-height: 44px;
+  gap: 2px;
+  padding-inline: 6px;
 }
 
 .wisp-download-progress {
