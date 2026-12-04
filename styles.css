@@ -1214,6 +1214,9 @@
 }
 
 .wisp-settings-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 16px;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -1922,3 +1925,11 @@
   .wisp-skills-setting button, .wisp-skill-modal button { min-height: 40px; }
 }
 .wisp-skills-controls[hidden], .wisp-skill-form[hidden] { display: none; }
+
+.wisp-settings-logo {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 6px;
+}

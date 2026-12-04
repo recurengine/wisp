@@ -222,7 +222,9 @@ export class WispSettingTab extends PluginSettingTab {
       const root=setting.settingEl; root.empty(); root.addClass("wisp-settings-navigation");
       if(this.selectedPage!=="byok")root.addClass("is-account-page");
       this.containerEl.addClass("wisp-settings");
-      root.createEl("p",{text:this.t("settings.workspace"),cls:"wisp-settings-subtitle"});
+      const brand=root.createEl("p",{cls:"wisp-settings-subtitle"});
+      brand.createEl("img",{cls:"wisp-settings-logo",attr:{src:deepdianLogo,alt:"",width:"24",height:"24"}});
+      brand.createSpan({text:this.t("settings.workspace")});
       const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
       const pages: readonly ("account" | "byok" | "skills" | "conversations" | "help" | "about")[]=["account","byok",...(this.skills ? ["skills" as const] : []),...(this.conversations ? ["conversations" as const] : []),"help","about"];
       for(const page of pages){
