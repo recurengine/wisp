@@ -26,6 +26,7 @@ export interface WispViewDeps {
   readonly membership?: { client: MembershipClient; open: (purchase: boolean) => void };
   readonly createRuntime: () => LiteAgentRuntime | null;
   readonly requestToolApproval: (toolName: string, args: unknown, signal?: AbortSignal) => Promise<ToolApprovalDecision>;
+  readonly getSessionTabsEnabled?: () => boolean;
   readonly getLocalSkills?: () => Promise<SkillEntry[]>;
   readonly getMaxSteps: () => number;
   readonly isDebugMode: () => boolean;
@@ -317,7 +318,10 @@ export class WispView extends ItemView {
     if (!this.sessionTabsEl) return;
     const active = this.deps.sessionStore.active();
     this.sessionTabsEl.empty();
-    for (const session of this.deps.sessionStore.list()) {
+    const tabsEnabled = this.deps.getSessionTabsEnabled?.() !== false;
+    const newButton = this.sessionTabsEl.parentElement?.querySelector<HTMLButtonElement>(".wisp-chat-new-session");
+    if (newButton) { newButton.hidden = !tabsEnabled; newButton.disabled = !tabsEnabled; }
+    for (const session of tabsEnabled ? this.deps.sessionStore.list() : [active]) {
       const tab = this.sessionTabsEl.createDiv({
         cls: `wisp-chat-session-tab${session.id === active.id ? " is-active" : ""}`,
         attr: {
@@ -334,6 +338,8 @@ export class WispView extends ItemView {
         text: "×",
         attr: { type: "button", "aria-label": this.t(this.deps.sessionStore.isReadOnly(session.id) ? "view.closeForeignSession" : "view.closeSession"), title: this.t(this.deps.sessionStore.isReadOnly(session.id) ? "view.closeForeignSession" : "view.closeSession") }
       });
+      closeButton.hidden = !tabsEnabled;
+      closeButton.disabled = !tabsEnabled;
       this.registerDomEvent(closeButton, "click", (event) => {
         event.stopPropagation();
         void this.deleteSession(session.id);
@@ -347,7 +353,7 @@ export class WispView extends ItemView {
         event.stopPropagation();
         this.showSessionMenu(session.id, undefined, event);
       });
-      this.registerTabDragEvents(tab, session.id);
+      if (tabsEnabled) this.registerTabDragEvents(tab, session.id);
     }
     const activeTab = this.sessionTabsEl.querySelector<HTMLElement>(".wisp-chat-session-tab.is-active");
     activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -503,6 +509,7 @@ export class WispView extends ItemView {
   }
 
   private async createSession(): Promise<void> {
+    if (this.deps.getSessionTabsEnabled?.() === false) return;
     if (this.activeController || this.transcribing || this.voiceRecorder.isRecording) {
       new Notice(this.t("view.finishBeforeCreate"));
       return;

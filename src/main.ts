@@ -96,6 +96,7 @@ export default class WispPlugin extends Plugin {
           membership: { client: this.membership, open: (purchase) => this.openSettings("account", purchase) },
           createRuntime: () => this.createRuntime(),
           requestToolApproval: (toolName, args, signal) => this.requestToolApproval(toolName, args, signal),
+          getSessionTabsEnabled: () => this.app.loadLocalStorage("deepdian-session-tabs-enabled")?.enabled !== false,
           getLocalSkills: () => this.localSkills.available(),
           getMaxSteps: () => this.wispSettings.maxSteps,
           isDebugMode: () => this.wispSettings.debugMode,
@@ -126,6 +127,13 @@ export default class WispPlugin extends Plugin {
         this.localSkills,
         this.pluginCapabilities,
         {
+          getTabsEnabled: () => this.app.loadLocalStorage("deepdian-session-tabs-enabled")?.enabled !== false,
+          setTabsEnabled: (enabled) => {
+            this.app.saveLocalStorage("deepdian-session-tabs-enabled", { enabled });
+            for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_WISP)) {
+              if (leaf.view instanceof WispView) leaf.view.refreshExternalSessions();
+            }
+          },
           getShowForeign: () => deviceFiles.showForeignSessions(),
           setShowForeign: async (show) => {
             const previous=deviceFiles.showForeignSessions();

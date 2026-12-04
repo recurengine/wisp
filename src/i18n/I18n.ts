@@ -121,7 +121,10 @@ const english = {
   "account.monthlyFrom": "{name} from ¥{price}/month",
   "account.trialOffer": "New users can try {days} days",
 
+  "settings.sessionTabs": "Enable conversation tabs",
+  "settings.sessionTabsDesc": "Enabled by default. Turn off to keep only the current conversation tab and disable adding tabs. Applies to this device and keeps all history.",
   "settings.workspace": "Your AI workspace",
+  "settings.hostedModels": "Hosted services use DeepSeek models",
   "settings.sections": "Settings sections",
   "settings.accountTab": "Account",
   "settings.byokIntro": "Connect your own chat, speech and search providers. Keys are stored in Obsidian SecretStorage.",
@@ -549,7 +552,10 @@ const chinese: Record<keyof typeof english, string> = {
   "account.monthlyFrom": "{name} ¥{price}/月起",
   "account.trialOffer": "新用户可试用 {days} 天",
 
-  "settings.workspace": "你的 AI 工作空间",
+  "settings.sessionTabs": "启用会话标签页",
+  "settings.sessionTabsDesc": "默认开启。关闭后只保留当前会话标签，不能新增标签；仅影响本机，保留全部会话记录。",
+  "settings.workspace": "你的 AI 空间",
+  "settings.hostedModels": "托管服务模型均为deepseek",
   "settings.sections": "设置分区",
   "settings.accountTab": "账户",
   "settings.byokIntro": "管理自己的对话、语音与搜索服务。密钥保存在 Obsidian SecretStorage。",

@@ -1213,11 +1213,28 @@
   padding-top: 0;
 }
 
-.wisp-settings-subtitle {
+.wisp-settings-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.wisp-settings-brand-text {
+  min-width: 0;
+}
+
+.wisp-settings-brand .wisp-settings-title {
+  margin: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-large);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wisp-settings-brand .wisp-settings-subtitle {
+  margin: 4px 0 0;
+  line-height: 1.5;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
@@ -1927,8 +1944,8 @@
 .wisp-skills-controls[hidden], .wisp-skill-form[hidden] { display: none; }
 
 .wisp-settings-logo {
-  width: 24px;
-  height: 24px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   object-fit: contain;
   border-radius: 6px;
@@ -1955,4 +1972,13 @@
   overflow-wrap: anywhere;
   font-size: var(--font-smallest);
   color: var(--text-muted);
+}
+
+.wisp-skill-card > details {
+  margin-top: 12px;
+}
+
+.wisp-chat-new-session[hidden],
+.wisp-chat-session-tab-close[hidden] {
+  display: none;
 }

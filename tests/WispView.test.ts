@@ -27,7 +27,7 @@ import { installObsidianDom } from "./helpers/obsidian-dom";
 const views: WispView[] = [];
 beforeEach(installObsidianDom);
 afterEach(async () => { for (const view of views.splice(0)) await view.onClose(); document.body.replaceChildren(); });
-async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured: boolean | (() => boolean) = true, getLocalSkills?: ConstructorParameters<typeof WispView>[1]["getLocalSkills"]) {
+async function openView(store: SessionStore, runtime: LiteAgentRuntime, membership?: ConstructorParameters<typeof WispView>[1]["membership"], configured: boolean | (() => boolean) = true, getLocalSkills?: ConstructorParameters<typeof WispView>[1]["getLocalSkills"], getSessionTabsEnabled?: () => boolean) {
   const root = document.createElement("div");
   root.append(document.createElement("div"), document.createElement("div"));
   document.body.append(root);
@@ -35,7 +35,7 @@ async function openView(store: SessionStore, runtime: LiteAgentRuntime, membersh
     createRuntime: () => runtime, getMaxSteps: () => 10, requestToolApproval: async () => "approve",
     isDebugMode: () => false, isConfigured: () => typeof configured === "function" ? configured() : configured, openSettings: () => {},
     mobileLayout: "side", createTranscriptionProvider: () => null,
-    sessionStore: store, i18n: new I18n("en"), membership, getLocalSkills
+    sessionStore: store, i18n: new I18n("en"), membership, getLocalSkills, getSessionTabsEnabled
   });
   views.push(view);
   await view.onOpen();
@@ -342,4 +342,23 @@ it("allows closing a read-only device tab locally instead of presenting a disabl
 it('prepares a skill draft without sending and preserves an existing task draft',async()=>{
  const store=new SessionStore(storage() as never);await store.load();let calls=0;const runtime=new LiteAgentRuntime({async *stream(){calls++;yield {type:'text',text:'unused'};}},new LiteAgentToolRegistry());const {view,root}=await openView(store,runtime);const input=root.querySelector('textarea')!;input.value='整理我的读书笔记';
  expect(view.prepareSkillDraft('builtin.note-summary','请整理指定笔记')).toBe(true);expect(input.value).toBe('/builtin.note-summary 整理我的读书笔记');expect(calls).toBe(0);
+});
+
+it("shows only the active tab when disabled and restores all tabs without losing sessions", async () => {
+  const store = new SessionStore(storage() as never); await store.load();
+  await store.create();
+  const runtime = new LiteAgentRuntime({async *stream(){yield {type:"text",text:"unused"};}},new LiteAgentToolRegistry());
+  let enabled = false;
+  const {view, root} = await openView(store,runtime,undefined,true,undefined,()=>enabled);
+  const count=store.list().length;
+  expect(count).toBeGreaterThan(1);
+  expect(root.querySelectorAll(".wisp-chat-session-tab")).toHaveLength(1);
+  const add=root.querySelector<HTMLButtonElement>(".wisp-chat-new-session")!;
+  expect(add.hidden).toBe(true);
+  add.click(); await new Promise(resolve=>setTimeout(resolve,0));
+  expect(store.list()).toHaveLength(count);
+  enabled=true; view.refreshExternalSessions();
+  expect(add.hidden).toBe(false);
+  expect(root.querySelectorAll(".wisp-chat-session-tab")).toHaveLength(count);
+  expect(store.list()).toHaveLength(count);
 });

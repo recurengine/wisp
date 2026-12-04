@@ -202,7 +202,7 @@ export class WispSettingTab extends PluginSettingTab {
     private readonly membership?: MembershipClient,
     private readonly skills?: LocalSkills,
     private readonly capabilities?: PluginCapabilities,
-    private readonly conversations?: { getShowForeign: () => boolean; setShowForeign: (show: boolean) => Promise<void> },
+    private readonly conversations?: { getShowForeign: () => boolean; setShowForeign: (show: boolean) => Promise<void>; getTabsEnabled?: () => boolean; setTabsEnabled?: (enabled: boolean) => void },
     private readonly useSkill?: (id: string, example: string) => Promise<void>
   ) {
     super(app, plugin);
@@ -223,9 +223,11 @@ export class WispSettingTab extends PluginSettingTab {
       const root=setting.settingEl; root.empty(); root.addClass("wisp-settings-navigation");
       if(this.selectedPage!=="byok")root.addClass("is-account-page");
       this.containerEl.addClass("wisp-settings");
-      const brand=root.createEl("p",{cls:"wisp-settings-subtitle"});
-      brand.createEl("img",{cls:"wisp-settings-logo",attr:{src:deepdianLogo,alt:"",width:"24",height:"24"}});
-      brand.createSpan({text:this.t("settings.workspace")});
+      const brand=root.createDiv({cls:"wisp-settings-brand"});
+      brand.createEl("img",{cls:"wisp-settings-logo",attr:{src:deepdianLogo,alt:"",width:"48",height:"48"}});
+      const brandText=brand.createDiv({cls:"wisp-settings-brand-text"});
+      brandText.createDiv({cls:"wisp-settings-title",text:this.t("settings.workspace"),attr:{role:"heading","aria-level":"2"}});
+      brandText.createEl("p",{cls:"wisp-settings-subtitle",text:this.t("settings.hostedModels")});
       const tabs=root.createDiv({cls:"wisp-settings-tabs",attr:{role:"tablist","aria-label":this.t("settings.sections")}});
       const pages: readonly ("account" | "byok" | "skills" | "conversations" | "help" | "about")[]=["account","byok",...(this.skills ? ["skills" as const] : []),...(this.conversations ? ["conversations" as const] : []),"help","about"];
       for(const page of pages){
@@ -248,6 +250,11 @@ export class WispSettingTab extends PluginSettingTab {
     this.i18n.setLanguage(this.draft.language);
     const navigation = this.navigationDefinition();
     if(this.selectedPage === "conversations" && this.conversations) return [navigation, {
+      name:this.t("settings.sessionTabs"), desc:this.t("settings.sessionTabsDesc"),
+      render:setting=>{
+        setting.addToggle(toggle=>toggle.setValue(this.conversations!.getTabsEnabled?.() !== false).onChange(enabled=>this.conversations!.setTabsEnabled?.(enabled)));
+      }
+    }, {
       name:this.t("settings.showOtherDeviceSessions"), desc:this.t("settings.showOtherDeviceSessionsDesc"),
       render:setting=>{
         setting.settingEl.setAttribute("role","tabpanel");setting.settingEl.setAttribute("aria-labelledby","wisp-settings-conversations-tab");

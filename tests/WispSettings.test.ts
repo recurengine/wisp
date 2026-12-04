@@ -116,8 +116,19 @@ it('preserves unsaved BYOK settings when visiting About',()=>{
 it('offers a searchable device-local conversation visibility toggle without saving synced provider settings',async()=>{
  let enabled=false;const set=vi.fn(async(value:boolean)=>{enabled=value;});const providerSave=vi.fn();
  const tab=new WispSettingTab({} as never,{} as never,()=>({...DEFAULT_WISP_SETTINGS,language:'en'}),providerSave,{chat:vi.fn(),voice:vi.fn(),web:vi.fn()},undefined,undefined,undefined,{getShowForeign:()=>enabled,setShowForeign:set});
- tab.selectPage('conversations');const row=tab.getSettingDefinitions()[1];if(!('render' in row)||!row.render)throw Error('missing visibility row');expect(row.name).toBe('Show conversations from other devices');
+ tab.selectPage('conversations');const row=tab.getSettingDefinitions().find(row=>'name' in row && row.name==='Show conversations from other devices')!;if(!('render' in row)||!row.render)throw Error('missing visibility row');expect(row.name).toBe('Show conversations from other devices');
  let change:(value:boolean)=>void=()=>{};let displayed=true;const toggle={setValue(v:boolean){displayed=v;return this;},setDisabled(){return this;},onChange(fn:(v:boolean)=>void){change=fn;return this;}};
  row.render({settingEl:{setAttribute(){}},addToggle(fn:(t:typeof toggle)=>void){fn(toggle);}} as never,{} as never);
  expect(displayed).toBe(false);change(true);await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(true));expect(enabled).toBe(true);expect(providerSave).not.toHaveBeenCalled();
+});
+
+it('defaults conversation tabs on and stores changes through the device preference port',()=>{
+ const set=vi.fn();const save=vi.fn();
+ const tab=new WispSettingTab({} as never,{} as never,()=>({...DEFAULT_WISP_SETTINGS,language:'en'}),save,{chat:vi.fn(),voice:vi.fn(),web:vi.fn()},undefined,undefined,undefined,{getShowForeign:()=>false,setShowForeign:async()=>{},setTabsEnabled:set});
+ tab.selectPage('conversations');const row=tab.getSettingDefinitions()[1];
+ if(!('render' in row)||!row.render)throw Error('missing tabs row');
+ let displayed=false;let change:(value:boolean)=>void=()=>{};
+ const toggle={setValue(value:boolean){displayed=value;return this;},onChange(fn:(value:boolean)=>void){change=fn;return this;}};
+ row.render({addToggle(fn:(t:typeof toggle)=>void){fn(toggle);}} as never,{} as never);
+ expect(displayed).toBe(true);change(false);expect(set).toHaveBeenCalledWith(false);expect(save).not.toHaveBeenCalled();
 });
