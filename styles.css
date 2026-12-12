@@ -59,6 +59,7 @@
 
 .wisp-settings-card {
   margin-top: 12px;
+  padding-block-start: 12px;
   overflow: hidden;
   border: 1px solid var(--background-modifier-border);
   border-radius: 12px;

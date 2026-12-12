@@ -195,7 +195,7 @@ export class WispSettingTab extends PluginSettingTab {
 
   constructor(
     app: App,
-    plugin: Plugin,
+    private readonly wispPlugin: Plugin,
     private readonly getSettings: () => WispSettings,
     private readonly saveSettings: (settings: WispSettings) => Promise<void>,
     private readonly testers: WispSettingsTesters,
@@ -205,7 +205,7 @@ export class WispSettingTab extends PluginSettingTab {
     private readonly conversations?: { getShowForeign: () => boolean; setShowForeign: (show: boolean) => Promise<void>; getTabsEnabled?: () => boolean; setTabsEnabled?: (enabled: boolean) => void },
     private readonly useSkill?: (id: string, example: string) => Promise<void>
   ) {
-    super(app, plugin);
+    super(app, wispPlugin);
     this.i18n = new I18n();
     if (!membership) this.selectedPage = "byok";
   }
@@ -275,7 +275,10 @@ export class WispSettingTab extends PluginSettingTab {
         const card=root.createDiv({cls:"wisp-about-card"});
         const header=card.createDiv({cls:"wisp-about-header"});
         header.createEl("img",{cls:"wisp-signin-logo",attr:{src:deepdianLogo,alt:"",width:"32",height:"32"}});
-        const copy=header.createDiv();new Setting(copy).setName(this.t("about.title")).setHeading().settingEl.addClass("wisp-native-heading", "wisp-about-title");copy.createEl("p",{text:this.t("account.introDescription")});
+        const copy = header.createDiv();
+        new Setting(copy).setName(this.t("about.title")).setHeading().settingEl.addClass("wisp-native-heading", "wisp-about-title");
+        copy.createEl("p", { text: this.t("about.version", { version: this.wispPlugin.manifest.version }) });
+        copy.createEl("p", { text: this.t("account.introDescription") });
         const contact=card.createDiv({cls:"wisp-about-contact"});
         new Setting(contact).setName(this.t("about.contact")).setHeading().settingEl.addClass("wisp-native-heading", "wisp-contact-title");contact.createEl("p",{text:this.t("about.description")});
         const quiet=contact.createDiv({cls:"wisp-contact-quiet-zone"});

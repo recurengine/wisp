@@ -81,6 +81,7 @@ const english = {
 
   "settings.aboutTab": "About",
   "about.title": "About Deepdian",
+  "about.version": "Version {version}",
   "about.contact": "Contact us",
   "about.description": "Questions, feedback and suggestions",
   "about.official": "Deepdian Official",
@@ -512,6 +513,7 @@ const chinese: Record<keyof typeof english, string> = {
 
   "settings.aboutTab": "关于",
   "about.title": "关于 Deepdian",
+  "about.version": "版本 {version}",
   "about.contact": "联系我们",
   "about.description": "使用咨询、问题反馈与建议",
   "about.official": "Deepdian 官方",
