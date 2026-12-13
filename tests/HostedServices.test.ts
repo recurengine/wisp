@@ -2,6 +2,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { MembershipClient } from "../src/membership/MembershipClient";
 import { HostedChatProvider, HostedTranscriptionProvider, HostedSearchProvider } from "../src/membership/HostedProviders";
+import { TFile } from "obsidian";
+import { LiteAgentRuntime } from "../src/core/LiteAgentRuntime";
+import { createVaultToolRegistry } from "../src/tools/VaultToolRegistry";
 function fixture() {
  const saved = new Map<string,string>();
  const requests: {url:string; init:RequestInit}[] = [];
@@ -63,4 +66,90 @@ it.each(["month","trial"])("explains %s quota separately and preserves an upgrad
 it("does not present concurrency as quota exhaustion",async()=>{
  const {client,request}=fixture();await client.login('local@example.com','123456');request.mockResolvedValueOnce(Response.json({error:"concurrency_exceeded"},{status:429}));
  await expect(client.hostedRequest("/search",{method:"POST"})).rejects.toMatchObject({code:"hosted_concurrency_exceeded",message:expect.stringContaining("并发")});
+});
+
+it("fits a short prompt with many large tool results into one hosted request", async () => {
+  const {client, requests} = fixture();
+  await client.login("local@example.com", "123456");
+  const toolCalls = Array.from({length: 24}, (_, index) => ({
+    id: `call-${index}`, name: "read_note", arguments: {path: `note-${index}.md`}
+  }));
+  const results = toolCalls.map((call, index) => ({
+    role: "tool" as const, toolCallId: call.id, name: call.name,
+    content: `note-${index} ` + "正文<&>".repeat(1000)
+  }));
+  for await (const event of new HostedChatProvider(client).stream({
+    messages: [
+      {role: "system", content: "system"},
+      {role: "user", content: "旧对话".repeat(20000)},
+      {role: "assistant", content: "旧回答"},
+      {role: "user", content: "请整理笔记"},
+      {role: "assistant", content: "", toolCalls},
+      ...results
+    ],
+    tools: []
+  })) void event;
+  const payload = String(requests.at(-1)?.init.body);
+  const encoded = payload.replace(/[<>&]/g, "\\u0000");
+  expect(new TextEncoder().encode(encoded).length).toBeLessThan(123904);
+  const {messages} = JSON.parse(payload);
+  expect(messages.slice(0, 2).map((message: {content: string}) => message.content)).toEqual(["system", "请整理笔记"]);
+  expect(messages.filter((message: {role: string}) => message.role === "tool").map((message: {tool_call_id: string}) => message.tool_call_id)).toEqual(toolCalls.map(call => call.id));
+  expect(messages.at(-1).content).toContain("note-23");
+  expect(results[0].content).toContain("正文<&>".repeat(1000));
+});
+
+it("completes 30 consecutive vault reads within the production context limit", async () => {
+  const {client, request} = fixture();
+  await client.login("local@example.com", "123456");
+  const files = Array.from({length: 30}, (_, i) => Object.assign(new TFile(), {path: `note-${i + 1}.md`}));
+  const notes = new Map(files.map((file) => [file.path, file]));
+  const noteText = (path: string) => `${path}\n${"中文笔记<&>".repeat(1200)}`;
+  const cachedRead = vi.fn(async (file: TFile) => noteText(file.path));
+  const tools = createVaultToolRegistry({
+    vault: {getAbstractFileByPath: (path: string) => notes.get(path) ?? null, cachedRead}
+  } as never);
+  const sizes: number[] = [];
+  request.mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init.body));
+    Object.assign(body, {
+      model: "deepseek-flash",
+      thinking: {type: "disabled"},
+      stream_options: {include_usage: true}
+    });
+    const encoded = JSON.stringify(body).replace(/[<>&\u2028\u2029]/g, "\\u0000");
+    const size = new TextEncoder().encode(encoded).length + 4096;
+    sizes.push(size);
+    if (size > 128000) return Response.json({error: "input_budget_exceeded"}, {status: 413});
+    const turn = sizes.length;
+    const toolMessages = body.messages.filter((message: {role: string}) => message.role === "tool");
+    expect(toolMessages.map((message: {tool_call_id: string}) => message.tool_call_id))
+      .toEqual(files.slice(0, turn - 1).map((_, i) => `call-${i + 1}`));
+    if (turn > 1) expect(toolMessages.at(-1)?.content).toContain(files[turn - 2].path);
+    const choice = turn <= files.length ? {
+      delta: {tool_calls: [{index: 0, id: `call-${turn}`, function: {
+        name: "read_note", arguments: JSON.stringify({path: files[turn - 1].path})
+      }}]},
+      finish_reason: "tool_calls"
+    } : {delta: {content: "30 份笔记已读完。"}, finish_reason: "stop"};
+    return new Response(`data: ${JSON.stringify({choices: [choice]})}\n\ndata: [DONE]\n\n`);
+  });
+
+  const checkpoints: {path?: string; content?: string}[] = [];
+  const runtime = new LiteAgentRuntime(new HostedChatProvider(client), tools);
+  const events = [];
+  for await (const event of runtime.run("请整理这 30 份笔记", {
+    onCheckpoint: async (run) => {
+      const result = run.operations.at(-1)?.result;
+      if (result?.ok) checkpoints.push(result.value as {path: string; content: string});
+    }
+  })) events.push(event);
+
+  expect(cachedRead.mock.calls.map(([file]) => file.path)).toEqual(files.map((file) => file.path));
+  expect(sizes).toHaveLength(31);
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(128000);
+  expect(Math.max(...sizes)).toBeGreaterThan(64000);
+  expect(events.filter((event) => event.type === "error")).toEqual([]);
+  expect(events.slice(-2)).toEqual([{type: "text", text: "30 份笔记已读完。"}, {type: "done"}]);
+  expect(checkpoints.at(-1)).toEqual({path: "note-30.md", content: noteText("note-30.md")});
 });

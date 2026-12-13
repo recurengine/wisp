@@ -5,6 +5,7 @@ import { LiteAgentToolRegistry } from "../core/LiteAgentToolRegistry";
 import type { LiteAgentToolDefinition, LiteAgentToolResult } from "../core/LiteAgentTypes";
 import { safeVaultPath } from "./VaultPath";
 
+const NOTE_SECTION_LIMIT = 800;
 const SEARCH_BYTE_BUDGET = 2 * 1024 * 1024;
 
 export function createVaultToolRegistry(app: App): LiteAgentToolRegistry {
@@ -66,10 +67,14 @@ function createListNotesTool(app: App): LiteAgentToolDefinition {
 function createReadNoteTool(app: App): LiteAgentToolDefinition {
   return {
     name: "read_note",
-    description: "Read a markdown note from the vault by its vault-relative path.",
+    description: "Read a markdown note by path. For long notes, start at offset 0 and use next_offset to read further sections as needed.",
     parameters: {
       type: "object",
-      properties: { path: { type: "string", description: "Vault-relative path, for example Notes/Idea.md" } },
+      properties: {
+        path: { type: "string", description: "Vault-relative path, for example Notes/Idea.md" },
+        offset: { type: "integer", minimum: 0, description: "Start position in UTF-16 units. Use next_offset from the previous section." },
+        limit: { type: "integer", minimum: 1, maximum: NOTE_SECTION_LIMIT, description: "Maximum section length in UTF-16 units. Defaults to 800 when offset is specified." }
+      },
       required: ["path"]
     },
     mutates: false,
@@ -81,9 +86,30 @@ function createReadNoteTool(app: App): LiteAgentToolDefinition {
       if (!safePath) return failure("path must stay inside the vault");
       const file = app.vault.getAbstractFileByPath(safePath);
       if (!(file instanceof TFile)) return failure(`Note not found: ${safePath}`);
-      return success({ path: safePath, content: await app.vault.cachedRead(file) });
+      const content = await app.vault.cachedRead(file);
+      if (!isRecord(args) || (!("offset" in args) && !("limit" in args))) {
+        return success({ path: safePath, content });
+      }
+      const offset = "offset" in args ? readNumberArg(args, "offset") : 0;
+      const limit = "limit" in args ? readNumberArg(args, "limit") : NOTE_SECTION_LIMIT;
+      if (offset === undefined || !Number.isSafeInteger(offset) || offset < 0 || offset > content.length ||
+          limit === undefined || !Number.isInteger(limit) || limit < 1 || limit > NOTE_SECTION_LIMIT) {
+        return failure("Provide a valid offset and a limit between 1 and 800");
+      }
+      if (offset > 0 && isSurrogateBoundary(content, offset)) {
+        return failure("Offset splits a character. Use next_offset from the previous section");
+      }
+      let end = Math.min(offset + limit, content.length);
+      if (isSurrogateBoundary(content, end)) end++;
+      return success({ path: safePath, content: content.slice(offset, end), next_offset: end < content.length ? end : null });
     }
   };
+}
+
+function isSurrogateBoundary(text: string, offset: number): boolean {
+  const previous = text.charCodeAt(offset - 1);
+  const next = text.charCodeAt(offset);
+  return previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff;
 }
 
 function createSearchVaultTool(app: App): LiteAgentToolDefinition {

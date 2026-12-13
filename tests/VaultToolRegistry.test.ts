@@ -3,6 +3,21 @@ import { TFile } from "obsidian";
 import { createVaultToolRegistry } from "../src/tools/VaultToolRegistry";
 
 describe("VaultToolRegistry", () => {
+  it("reads long notes in resumable sections and preserves the full-read contract", async () => {
+    const path = "note.md";
+    const content = "甲😀乙丙";
+    const file = Object.assign(new TFile(), { path });
+    const app = { vault: { getAbstractFileByPath: () => file, cachedRead: async () => content } };
+    const read = createVaultToolRegistry(app as never).get("read_note")!;
+    expect(await read.execute({ path })).toEqual({ ok: true, value: { path, content } });
+    expect(await read.execute({ path, offset: 0, limit: 2 })).toEqual({
+      ok: true, value: { path, content: "甲😀", next_offset: 3 }
+    });
+    expect(await read.execute({ path, offset: 3 })).toEqual({
+      ok: true, value: { path, content: "乙丙", next_offset: null }
+    });
+  });
+
   it.each([undefined, "original"])("requires a matching read before full replacement (%s)", async (expectedContent) => {
     const file = Object.assign(new TFile(), { path: "note.md" });
     let content = "original";
