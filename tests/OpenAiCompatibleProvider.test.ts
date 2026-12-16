@@ -106,7 +106,7 @@ describe("OpenAiCompatibleProvider", () => {
     ]);
   });
 
-  it("falls back to text-only attachment metadata for non-vision models", async () => {
+  it("reports rejected images without retrying as text", async () => {
     const request = {
       messages: [{
         role: "user",
@@ -121,17 +121,12 @@ describe("OpenAiCompatibleProvider", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "model does not support image input" } }), { status: 400 }))
       .mockResolvedValueOnce(new Response("data: [DONE]\n\n")));
 
-    await collect(new OpenAiCompatibleProvider({
+    await expect(collect(new OpenAiCompatibleProvider({
       baseUrl: "https://example.test/v1",
       apiKey: "secret",
       model: "text-model"
-    }).stream(request));
-
-    expect(nativeMock).toHaveBeenCalledTimes(2);
-    const fallbackBody = JSON.parse(String(nativeMock.mock.calls[1][1]?.body)) as {
-      messages: Array<{ content: unknown }>;
-    };
-    expect(fallbackBody.messages[0].content).toEqual(expect.stringContaining("Vault path: Attachments/photo.jpg"));
+    }).stream(request))).rejects.toThrow("图片");
+    expect(nativeMock).toHaveBeenCalledTimes(1);
   });
 });
 

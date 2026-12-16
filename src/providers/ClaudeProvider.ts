@@ -6,7 +6,7 @@ import type {
   LiteAgentProviderRequest,
   LiteAgentToolDefinition
 } from "../core/LiteAgentTypes";
-import { formatImageAttachmentContext } from "../core/LiteAgentTypes";
+import { currentImageMessages, formatImageAttachmentContext } from "../core/LiteAgentTypes";
 
 export interface ClaudeProviderConfig {
   readonly baseUrl: string;
@@ -56,8 +56,8 @@ export class ClaudeProvider implements LiteAgentProvider {
 
   async *stream(request: LiteAgentProviderRequest): AsyncIterable<LiteAgentProviderEvent> {
     const endpoint = `${this.config.baseUrl.replace(/\/$/, "")}/v1/messages`;
-    let converted = await toClaudeRequest(request.messages, request.tools, request.loadImage, true);
-    let response = await requestHttp(endpoint, {
+    const converted = await toClaudeRequest(currentImageMessages(request.messages), request.tools, request.loadImage);
+    const response = await requestHttp(endpoint, {
       method: "POST",
       headers: {
         Accept: "text/event-stream",
@@ -80,35 +80,10 @@ export class ClaudeProvider implements LiteAgentProvider {
 
     if (!response.ok) {
       const errorText = await response.text();
-      if (converted.hasImageData && isUnsupportedImageError(errorText)) {
-        converted = await toClaudeRequest(request.messages, request.tools, request.loadImage, false);
-        response = await requestHttp(endpoint, {
-          method: "POST",
-          headers: {
-            Accept: "text/event-stream",
-            "Content-Type": "application/json",
-            "anthropic-dangerous-direct-browser-access": "true",
-            "anthropic-version": this.config.apiVersion ?? "2023-06-01",
-            Authorization: `Bearer ${this.config.apiKey}`,
-            "x-api-key": this.config.apiKey
-          },
-          body: JSON.stringify({
-            model: this.config.model,
-            max_tokens: this.config.maxTokens ?? 4096,
-            messages: converted.messages,
-            ...(converted.system ? { system: converted.system } : {}),
-            ...(converted.tools.length > 0 ? { tools: converted.tools } : {}),
-            stream: true
-          }),
-          signal: request.signal
-        });
-        if (!response.ok) {
-          const fallbackError = await response.text();
-          throw new Error(`Claude request failed (${response.status}): ${fallbackError.slice(0, 240)}`);
-        }
-      } else {
-        throw new Error(`Claude request failed (${response.status}): ${errorText.slice(0, 240)}`);
+      if (converted.hasImageData) {
+        throw new Error(`图片请求失败（${response.status}），请检查模型是否支持读图，或压缩图片后重试。`);
       }
+      throw new Error(`Provider request failed (${response.status}): ${errorText.slice(0, 240)}`);
     }
     if (!response.body) throw new Error("Claude returned an empty stream");
 
@@ -173,8 +148,7 @@ export class ClaudeProvider implements LiteAgentProvider {
 async function toClaudeRequest(
   messages: readonly LiteAgentMessage[],
   tools: readonly LiteAgentToolDefinition[],
-  loadImage: LiteAgentProviderRequest["loadImage"],
-  includeImageData: boolean
+  loadImage: LiteAgentProviderRequest["loadImage"]
 ): Promise<{
   readonly system: string;
   readonly messages: Array<{ role: "user" | "assistant"; content: string | Array<Record<string, unknown>> }>;
@@ -225,22 +199,14 @@ async function toClaudeRequest(
     const attachmentContext = formatImageAttachmentContext(message.attachments);
     const text = [message.content, attachmentContext].filter((value) => value.length > 0).join("\n\n");
     if (text) content.push({ type: "text", text });
-    let messageHasImageData = false;
-    if (includeImageData && loadImage) {
-      for (const attachment of message.attachments) {
-        const data = await loadImage(attachment);
-        if (!data) continue;
-        content.push({
-          type: "image",
-          source: { type: "base64", media_type: attachment.mimeType, data }
-        });
-        messageHasImageData = true;
-        hasImageData = true;
-      }
-    }
-    if (!messageHasImageData) {
-      converted.push({ role: message.role, content: text });
-      continue;
+    for (const attachment of message.attachments) {
+      const data = await loadImage?.(attachment);
+      if (!data) throw new Error("无法读取图片，请重新添加附件。");
+      content.push({
+        type: "image",
+        source: { type: "base64", media_type: attachment.mimeType, data }
+      });
+      hasImageData = true;
     }
     converted.push({ role: message.role, content });
   }
@@ -255,10 +221,6 @@ async function toClaudeRequest(
     })),
     hasImageData
   };
-}
-
-function isUnsupportedImageError(message: string): boolean {
-  return /image|vision|multimodal|content/i.test(message) && /unsupported|not support|invalid|only text|must be string|array/i.test(message);
 }
 
 function mergeToolResultMessages(messages: ClaudeMessage[]): ClaudeMessage[] {

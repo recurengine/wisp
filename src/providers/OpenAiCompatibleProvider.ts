@@ -6,11 +6,10 @@ import type {
   LiteAgentProviderRequest,
   LiteAgentToolDefinition
 } from "../core/LiteAgentTypes";
-import { formatImageAttachmentContext } from "../core/LiteAgentTypes";
+import { currentImageMessages, formatImageAttachmentContext } from "../core/LiteAgentTypes";
 
 export interface OpenAiCompatibleConfig {
   readonly transport?: typeof requestHttp;
-  readonly textOnly?: boolean;
   readonly strictStream?: boolean;
   readonly maxTokens?: number;
   readonly baseUrl: string;
@@ -54,8 +53,8 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
   async *stream(request: LiteAgentProviderRequest): AsyncIterable<LiteAgentProviderEvent> {
     const endpoint = `${this.config.baseUrl.replace(/\/$/, "")}/chat/completions`;
-    let converted = await Promise.all(request.messages.map((message) => toOpenAiMessage(message, request.loadImage, !this.config.textOnly)));
-    let response = await (this.config.transport ?? requestHttp)(endpoint, {
+    const converted = await Promise.all(currentImageMessages(request.messages).map((message) => toOpenAiMessage(message, request.loadImage)));
+    const response = await (this.config.transport ?? requestHttp)(endpoint, {
       method: "POST",
       headers: {
         Accept: "text/event-stream",
@@ -75,32 +74,10 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
     if (!response.ok) {
       const errorText = await response.text();
-      if (converted.some((item) => item.hasImageData) && isUnsupportedImageError(errorText)) {
-        converted = await Promise.all(request.messages.map((message) => toOpenAiMessage(message, request.loadImage, false)));
-        response = await (this.config.transport ?? requestHttp)(endpoint, {
-          method: "POST",
-          headers: {
-            Accept: "text/event-stream",
-            Authorization: `Bearer ${this.config.apiKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            model: this.config.model,
-            messages: converted.map((item) => item.message),
-            tools: request.tools.length > 0 ? request.tools.map(toOpenAiTool) : undefined,
-            tool_choice: request.tools.length > 0 ? "auto" : undefined,
-            max_tokens: this.config.maxTokens,
-        stream: true
-          }),
-          signal: request.signal
-        });
-        if (!response.ok) {
-          const fallbackError = await response.text();
-          throw new Error(`Provider request failed (${response.status}): ${fallbackError.slice(0, 240)}`);
-        }
-      } else {
-        throw new Error(`Provider request failed (${response.status}): ${errorText.slice(0, 240)}`);
+      if (converted.some(item => item.hasImageData)) {
+        throw new Error(`图片请求失败（${response.status}），请检查模型是否支持读图，或压缩图片后重试。`);
       }
+      throw new Error(`Provider request failed (${response.status}): ${errorText.slice(0, 240)}`);
     }
     if (!response.body) throw new Error("Provider returned an empty stream");
 
@@ -166,8 +143,7 @@ export class OpenAiCompatibleProvider implements LiteAgentProvider {
 
 async function toOpenAiMessage(
   message: LiteAgentMessage,
-  loadImage: LiteAgentProviderRequest["loadImage"],
-  includeImageData: boolean
+  loadImage: LiteAgentProviderRequest["loadImage"]
 ): Promise<{ readonly message: Record<string, unknown>; readonly hasImageData: boolean }> {
   if (message.role === "assistant" && message.toolCalls && message.toolCalls.length > 0) {
     return { message: {
@@ -199,21 +175,12 @@ async function toOpenAiMessage(
   const content: Array<Record<string, unknown>> = [];
   const text = [message.content, attachmentContext].filter((value) => value.length > 0).join("\n\n");
   if (text) content.push({ type: "text", text });
-  let hasImageData = false;
-  if (includeImageData && loadImage) {
-    for (const attachment of message.attachments) {
-      const data = await loadImage(attachment);
-      if (!data) continue;
-      content.push({ type: "image_url", image_url: { url: `data:${attachment.mimeType};base64,${data}` } });
-      hasImageData = true;
-    }
+  for (const attachment of message.attachments) {
+    const data = await loadImage?.(attachment);
+    if (!data) throw new Error("无法读取图片，请重新添加附件。");
+    content.push({ type: "image_url", image_url: { url: `data:${attachment.mimeType};base64,${data}` } });
   }
-  if (!hasImageData) return { message: { role: message.role, content: text }, hasImageData: false };
-  return { message: { role: message.role, content }, hasImageData };
-}
-
-function isUnsupportedImageError(message: string): boolean {
-  return /image|vision|multimodal|content/i.test(message) && /unsupported|not support|invalid|only text|must be string|array/i.test(message);
+  return { message: { role: message.role, content }, hasImageData: true };
 }
 
 function toOpenAiTool(tool: LiteAgentToolDefinition): Record<string, unknown> {

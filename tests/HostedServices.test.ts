@@ -153,3 +153,35 @@ it("completes 30 consecutive vault reads within the production context limit", a
   expect(events.slice(-2)).toEqual([{type: "text", text: "30 份笔记已读完。"}, {type: "done"}]);
   expect(checkpoints.at(-1)).toEqual({path: "note-30.md", content: noteText("note-30.md")});
 });
+
+it("sends only current turn image bytes in hosted chat", async () => {
+  const {client, requests} = fixture();
+  await client.login("local@example.com", "123456");
+  const image = {type:"image" as const, path:"screen.png", name:"screen.png", mimeType:"image/png"};
+  const loadImage = vi.fn(async () => "YWJj".repeat(40000));
+  const stream = new HostedChatProvider(client).stream({
+    messages: [
+      {role:"user", content:"old", attachments:[image]},
+      {role:"assistant", content:"ok"},
+      {role:"user", content:"看图", attachments:[image]}
+    ], tools:[], loadImage
+  });
+  for await (const event of stream) void event;
+  expect(loadImage).toHaveBeenCalledTimes(1);
+  const {messages} = JSON.parse(String(requests.at(-1)?.init.body));
+  expect(typeof messages[0].content).toBe("string");
+  expect(messages[2].content).toContainEqual({type:"image_url", image_url:{url:"data:image/png;base64," + "YWJj".repeat(40000)}});
+});
+
+it("rejects missing or excessive hosted images before sending", async () => {
+  const {client,requests} = fixture();
+  await client.login("local@example.com","123456");
+  const image = {type:"image" as const, path:"a.png", name:"a.png", mimeType:"image/png"};
+  const send = (count: number) => new HostedChatProvider(client).stream({
+    messages:[{role:"user",content:"看图",attachments:Array(count).fill(image)}],
+    tools:[], loadImage:async () => null
+  })[Symbol.asyncIterator]().next();
+  await expect(send(5)).rejects.toThrow("最多");
+  await expect(send(1)).rejects.toThrow("无法读取");
+  expect(requests.some(r => r.url.endsWith("/chat/completions"))).toBe(false);
+});

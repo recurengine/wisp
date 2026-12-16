@@ -8,12 +8,24 @@ import type { WebSearchProvider, WebSearchOptions, WebSearchResponse, WebSearchR
 export class HostedChatProvider implements LiteAgentProvider {
   constructor(private readonly client: MembershipClient) {}
   async *stream(request: LiteAgentProviderRequest): AsyncIterable<LiteAgentProviderEvent> {
-    const provider = new OpenAiCompatibleProvider({baseUrl: this.client.config.api + "/api/hosted", apiKey: "", model: "", textOnly: true, strictStream: true, maxTokens: 2048,
+    const provider = new OpenAiCompatibleProvider({baseUrl: this.client.config.api + "/api/hosted", apiKey: "", model: "", strictStream: true, maxTokens: 2048,
       transport: async (_url, init = {}) => {
         const body = fitHostedChatBody(String(init.body));
         return this.client.hostedRequest("/chat/completions", {...init, body});
       }});
-    yield* provider.stream(request);
+    const messages = request.messages;
+    const current = messages.map(message => message.role).lastIndexOf("user");
+    if ((messages[current]?.attachments?.length ?? 0) > 4) throw new Error("每次最多发送 4 张图片。");
+    let encodedSize = 0;
+    yield* provider.stream({...request, messages, loadImage: async attachment => {
+      if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(attachment.mimeType))
+        throw new Error("请使用 PNG、JPEG、GIF 或 WebP 图片。");
+      const data = await request.loadImage?.(attachment);
+      if (!data) throw new Error("无法读取图片，请重新添加附件。");
+      encodedSize += data.length;
+      if (encodedSize > 8 * 1024 * 1024) throw new Error("图片过大，请压缩后重试。");
+      return data;
+    }});
   }
 }
 export class HostedTranscriptionProvider implements TranscriptionProvider {
@@ -45,7 +57,7 @@ const encoder = new TextEncoder();
 
 type HostedMessage = {
   role: LiteAgentProviderRequest["messages"][number]["role"];
-  content?: string;
+  content?: string | Array<{type: "text"; text: string} | {type: "image_url"; image_url: {url: string}}>;
   name?: string;
 };
 
@@ -62,6 +74,12 @@ function fitHostedChatBody(wireBody: string): string {
     delete message.name;
     if (message.role === "tool" && typeof message.content === "string") {
       message.content = boundedToolContent(message.content);
+    }
+    if (Array.isArray(message.content)) {
+      // The gateway replaces each data URL with a 1024-token image reservation.
+      const content = message.content.map(part => part.type === "image_url"
+        ? {type: part.type, image_url: {url: "x".repeat(1024)}} : part);
+      return gatewayJsonSize({...message, content}) + 1;
     }
     return gatewayJsonSize(message) + 1; // Include a separator per message as headroom.
   });
@@ -99,7 +117,9 @@ function fitHostedChatBody(wireBody: string): string {
   if (size > HOSTED_BODY_BUDGET || keptCount > HOSTED_MAX_MESSAGES) {
     throw new Error("本轮请求仍超过托管上下文上限，请拆分任务或减少本轮提供的内容。");
   }
-  return JSON.stringify(body);
+  const result = JSON.stringify(body);
+  if (encoder.encode(result).length > 8 * 1024 * 1024) throw new Error("图片过大，请压缩后重试。");
+  return result;
 }
 
 /** Bound provider context only; persisted tool output remains intact. */

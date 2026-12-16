@@ -103,3 +103,16 @@ export type LiteAgentRuntimeEvent =
   | { readonly type: "status"; readonly text: string }
   | { readonly type: "error"; readonly message: string; readonly details?: string; readonly code?: "step_limit" | "hosted_quota_exceeded" | "hosted_concurrency_exceeded" }
   | { readonly type: "done" };
+
+/** Keep file references in history without uploading earlier images again. */
+export function currentImageMessages(input: readonly LiteAgentMessage[]): readonly LiteAgentMessage[] {
+  const current = input.map(message => message.role).lastIndexOf("user");
+  return input.map((message, index) => {
+    if (!message.attachments?.length) return message;
+    if (index === current) {
+      return {...message, content: message.content + "\n[Inspect the attached image blocks directly. Do not use text file tools to open these images.]"};
+    }
+    const context = formatImageAttachmentContext(message.attachments);
+    return {...message, attachments: undefined, content: [message.content, context].filter(Boolean).join("\n\n")};
+  });
+}

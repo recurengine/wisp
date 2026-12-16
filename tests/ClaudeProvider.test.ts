@@ -135,3 +135,40 @@ function sse(event: string, data: Record<string, unknown>): string {
 }
 
 beforeEach(() => { vi.mocked(requestUrl).mockReset(); });
+
+it("sends BYOK image bytes directly to Claude without a membership client", async () => {
+  mockNativeHttp(vi.fn().mockResolvedValue(new Response(sse("message_stop", {type:"message_stop"}))));
+  const provider = new ClaudeProvider({baseUrl:"https://api.anthropic.com", apiKey:"personal", model:"vision"});
+  await collect(provider.stream({
+    messages:[{role:"user",content:"看图",attachments:[{type:"image",name:"a.png",path:"a.png",mimeType:"image/png"}]}],
+    tools:[],loadImage:async () => "YWJj"
+  }));
+  const [url, init] = nativeMock.mock.calls.at(-1)!;
+  expect(url).toBe("https://api.anthropic.com/v1/messages");
+  expect(JSON.parse(String(init?.body)).messages[0].content).toContainEqual({
+    type:"image",source:{type:"base64",media_type:"image/png",data:"YWJj"}
+  });
+});
+
+it("loads only the new image and never retries a rejected image as text", async () => {
+  mockNativeHttp(vi.fn().mockResolvedValue(new Response("unsupported image", {status:400})));
+  const provider = new ClaudeProvider({baseUrl:"https://api.anthropic.com", apiKey:"personal", model:"vision"});
+  const image = {type:"image" as const,name:"a.png",path:"a.png",mimeType:"image/png"};
+  const loadImage = vi.fn(async () => "YWJj");
+  await expect(collect(provider.stream({
+    messages:[{role:"user",content:"旧",attachments:[image]},{role:"assistant",content:"ok"},
+      {role:"user",content:"再看",attachments:[{...image,path:"b.png"}]}],
+    tools:[],loadImage
+  }))).rejects.toThrow("图片");
+  expect(loadImage).toHaveBeenCalledTimes(1);
+  expect(nativeMock).toHaveBeenCalledTimes(1);
+});
+
+it("stops if the attached image cannot be loaded", async () => {
+  const provider = new ClaudeProvider({baseUrl:"https://api.anthropic.com", apiKey:"personal", model:"vision"});
+  await expect(collect(provider.stream({
+    messages:[{role:"user",content:"看图",attachments:[{type:"image",name:"a.png",path:"a.png",mimeType:"image/png"}]}],
+    tools:[],loadImage:async () => null
+  }))).rejects.toThrow("无法读取图片");
+  expect(requestUrl).not.toHaveBeenCalled();
+});
